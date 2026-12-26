@@ -321,7 +321,7 @@ class MobileApi {
   static const String compiledBaseUrl = ServerEndpointStore.compiledBaseUrl;
   static const Duration _requestTimeout = Duration(seconds: 10);
   int _canonicalMutationCounter = 0;
-  Future<bool>? _reauthenticationInFlight;
+  Future<String?>? _reauthenticationInFlight;
   // Clients are reused for keep-alive/TLS. Zone scoping preserves http's
   // runWithClient injection contract instead of capturing a test client in
   // this process-wide singleton.
@@ -551,16 +551,31 @@ class MobileApi {
     yield* connectPrivateLive(adminWarehouseLiveUri());
   }
 
-  Future<http.Response> _sendAuthorized(
-    Future<http.Response> Function() send,
+  // Bind each retry to the identity and workspace that made the request.
+  // Credentials and access grants can rotate without changing this identity.
+  (String, UserRole?, String?, bool, PreparationWorkspace?) get _requestOwner {
+    final session = AppSession.instance;
+    return (baseUrl, session.profile?.role, session.profile?.ref,
+        session.inQadoq, session.preparationWorkspace);
+  }
+
+  Future<T> _sendAuthorized<T extends http.BaseResponse>(
+    Future<T> Function() send,
   ) async {
-    final http.Response response = await send();
-    if (response.statusCode != 401) {
+    final owner = _requestOwner;
+    final token = AppSession.instance.token;
+    final response = await send();
+    if (response.statusCode != 401 ||
+        token == null ||
+        token != AppSession.instance.token ||
+        owner != _requestOwner) {
       return response;
     }
 
-    final bool refreshed = await _reauthenticateFromStorage();
-    if (!refreshed) {
+    final refreshed = await _reauthenticateFromStorage();
+    if (refreshed == null ||
+        refreshed != AppSession.instance.token ||
+        owner != _requestOwner) {
       return response;
     }
     return send();
@@ -568,31 +583,16 @@ class MobileApi {
 
   Future<http.StreamedResponse> _sendMultipartAuthorized(
     Future<http.StreamedResponse> Function() send,
-  ) async {
-    return _sendStreamedAuthorized(send);
-  }
+  ) => _sendAuthorized(send);
 
   Future<http.StreamedResponse> _sendStreamedAuthorized(
     Future<http.StreamedResponse> Function() send,
-  ) async {
-    final http.StreamedResponse response = await send();
-    if (response.statusCode != 401) {
-      return response;
-    }
+  ) => _sendAuthorized(send);
 
-    final bool refreshed = await _reauthenticateFromStorage();
-    if (!refreshed) {
-      return response;
-    }
-    return send();
-  }
-
-  Future<bool> _reauthenticateFromStorage() async {
+  Future<String?> _reauthenticateFromStorage() {
     final inFlight = _reauthenticationInFlight;
-    if (inFlight != null) {
-      return inFlight;
-    }
-    late final Future<bool> refresh;
+    if (inFlight != null) return inFlight;
+    late final Future<String?> refresh;
     refresh = _performStoredAccountReauthentication().whenComplete(() {
       if (identical(_reauthenticationInFlight, refresh)) {
         _reauthenticationInFlight = null;
@@ -602,68 +602,94 @@ class MobileApi {
     return refresh;
   }
 
-  Future<bool> _performStoredAccountReauthentication() async {
-    final savedAccounts = SavedAccountRuntime.instance;
-    if (savedAccounts.isInitialized) {
-      final store = savedAccounts.store;
-      try {
-        return await store.runAccountOperation(() async {
-          final activeId = store.activeAccountId;
-          final savedSession =
-              activeId == null ? null : await store.sessionFor(activeId);
-          if (savedSession == null ||
-              (savedSession.googleLinkId == null &&
-                  (savedSession.phone.isEmpty || savedSession.code.isEmpty))) {
-            await store.clearActive();
-            await AppSession.instance.clear();
-            return false;
-          }
-          try {
-            final result = savedSession.googleLinkId == null
-                ? await _loginAt(
-                    targetBaseUrl: savedSession.account.baseUrl,
-                    phone: savedSession.phone,
-                    code: savedSession.code,
-                  )
-                : await refreshGoogleAccount(savedSession, interactive: false);
-            await store.upsertAuthenticated(
-              baseUrl: savedSession.account.baseUrl,
-              profile: result.profile,
-              token: result.token,
-              phone: savedSession.phone,
-              code: savedSession.code,
-              googleLinkId: savedSession.googleLinkId,
-              makeActive: true,
-            );
-            await AppSession.instance.setSession(
-              token: result.token,
-              profile: result.profile,
-              werkaHomeBootstrap: result.werkaHome,
-            );
-            return true;
-          } catch (_) {
-            await store.clearActive();
-            await AppSession.instance.clear();
-            return false;
-          }
-        });
-      } catch (_) {
-        return false;
-      }
+  Future<String?> _performStoredAccountReauthentication() async {
+    final session = AppSession.instance;
+    final profile = session.profile;
+    if (profile == null || !session.isLoggedIn || session.isTestModeSession) {
+      return null;
     }
-    final prefs = await SharedPreferences.getInstance();
-    final String phone = prefs.getString(_lastPhoneKey)?.trim() ?? '';
-    final String code = prefs.getString(_lastCodeKey)?.trim() ?? '';
-    if (phone.isEmpty || code.isEmpty) {
-      return false;
+    final owner = _requestOwner;
+    final token = session.token;
+    final runtime = SavedAccountRuntime.instance;
+    final store = runtime.isInitialized ? runtime.store : null;
+    bool current() => owner == _requestOwner &&
+        session.token == token &&
+        store == (runtime.isInitialized ? runtime.store : null);
+
+    Future<String?> refresh() async {
+      if (!current() || runtime.hasInitializationFailure) return null;
+      final SavedAccountSession? saved;
+      final String phone;
+      final String code;
+      if (store != null) {
+        final activeId = store.activeAccountId;
+        saved = activeId == null ? null : await store.sessionFor(activeId);
+        if (!current() || store.activeAccountId != activeId) return null;
+        if (saved != null &&
+            (saved.token != token ||
+                saved.account.baseUrl != baseUrl ||
+                !_sameServerAccount(profile, saved.account.profile))) {
+          return null;
+        }
+        phone = saved?.phone ?? '';
+        code = saved?.code ?? '';
+      } else {
+        saved = null;
+        final prefs = await SharedPreferences.getInstance();
+        if (!current()) return null;
+        phone = prefs.getString(_lastPhoneKey)?.trim() ?? '';
+        code = prefs.getString(_lastCodeKey)?.trim() ?? '';
+        if (phone.isEmpty || code.isEmpty) return null;
+      }
+
+      try {
+        final AuthenticatedMobileAccount result;
+        if (saved != null && saved.googleLinkId != null) {
+          result = await refreshGoogleAccount(saved, interactive: false);
+        } else {
+          if (phone.isEmpty || code.isEmpty) {
+            throw const FormatException('Missing saved credentials');
+          }
+          result = await _loginAt(
+            targetBaseUrl: baseUrl,
+            phone: phone,
+            code: code,
+          );
+        }
+        if (!current()) return null;
+        // A changed phone can later belong to a different employee.
+        if (!_sameServerAccount(profile, result.profile)) {
+          throw const FormatException('Saved identity changed');
+        }
+        await store?.upsertAuthenticated(
+          baseUrl: baseUrl,
+          profile: result.profile,
+          token: result.token,
+          phone: saved?.googleLinkId == null ? phone : result.profile.phone,
+          code: code,
+          googleLinkId: saved?.googleLinkId,
+          makeActive: true,
+        );
+        if (!current()) return null;
+        await session.setSession(
+          token: result.token,
+          profile: result.profile,
+          werkaHomeBootstrap: result.werkaHome,
+        );
+        return result.token;
+      } catch (_) {
+        if (!current()) return null;
+        await store?.clearActive();
+        if (current()) await session.clear();
+        return null;
+      }
     }
 
     try {
-      await _performLogin(phone: phone, code: code);
-      return true;
+      return store == null ? await refresh() : await store.runAccountOperation(refresh);
     } catch (_) {
-      await AppSession.instance.clear();
-      return false;
+      // An ongoing profile switch or credential update owns the store.
+      return null;
     }
   }
 }

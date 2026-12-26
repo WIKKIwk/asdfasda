@@ -95,6 +95,67 @@ void main() {
           }),
           200);
 
+  test('a reassigned phone cannot change the account during automatic login',
+      () async {
+    final id = await seed();
+    var reads = 0;
+    await http.runWithClient(() async {
+      await expectLater(api.profile(), throwsException);
+    },
+        () => MockClient((request) async {
+              if (request.url.path == '/v1/mobile/auth/login') {
+                return success(ref: 'different', phone: worker.phone);
+              }
+              reads++;
+              return http.Response('{}', 401);
+            }));
+    expect(reads, 1);
+    expect(runtime.store.accounts.single.id, id);
+    expect(runtime.store.activeAccountId, isNull);
+    expect(AppSession.instance.token, isNull);
+  });
+
+  test('a late 401 cannot replace a freshly edited login', () async {
+    final id = await seed();
+    var logins = 0;
+    await http.runWithClient(() async {
+      await expectLater(api.profile(), throwsException);
+    },
+        () => MockClient((request) async {
+              if (request.url.path == '/v1/mobile/auth/login') {
+                logins++;
+                return http.Response('{}', 401);
+              }
+              if (request.method == 'PUT') return success();
+              await api.changeCredentials(
+                  scope: currentSessionReadScope(),
+                  code: '401234',
+                  phone: '901112235');
+              return http.Response('{}', 401);
+            }));
+    expect(logins, 0);
+    expect(runtime.store.activeAccountId, id);
+    expect(AppSession.instance.token, 'new');
+    expect(AppSession.instance.profile!.phone, '+998901112235');
+  });
+
+  test('a delayed automatic login does not overwrite a replacement session',
+      () async {
+    final id = await seed();
+    await http.runWithClient(() async {
+      await expectLater(api.profile(), throwsException);
+    },
+        () => MockClient((request) async {
+              if (request.url.path == '/v1/mobile/auth/login') {
+                AppSession.instance.token = 'replacement';
+                return success(phone: worker.phone);
+              }
+              return http.Response('{}', 401);
+            }));
+    expect(AppSession.instance.token, 'replacement');
+    expect((await runtime.store.sessionFor(id))!.token, 'old');
+  });
+
   test('a late profile response cannot restore the old phone', () async {
     final id = await seed();
     await http.runWithClient(() async {
