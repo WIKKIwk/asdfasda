@@ -3,6 +3,10 @@ part of 'app_localizations.dart';
 extension CredentialText on AppLocalizations {
   String get credentialsTitle => _t('Telefon va parol', 'Phone and password',
       'Телефон и пароль', 'فون اور پاس ورڈ');
+  String get showLoginCode => _t('Parolni ko‘rsatish', 'Show password',
+      'Показать пароль', 'پاس ورڈ دکھائیں');
+  String get hideLoginCode => _t(
+      'Parolni yashirish', 'Hide password', 'Скрыть пароль', 'پاس ورڈ چھپائیں');
   String get currentPassword =>
       _t('Joriy parol', 'Current password', 'Текущий пароль', 'موجودہ پاس ورڈ');
   String get newPassword =>

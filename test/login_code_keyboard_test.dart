@@ -8,7 +8,9 @@ void main() {
     expect(loginCodeUsesNumericKeyboard('40XXXXXXXXXX'), isTrue);
     expect(loginCodeUsesNumericKeyboard('50XXXXXXXXXX'), isTrue);
     expect(loginCodeUsesNumericKeyboard('80XXXXXXXXXX'), isTrue);
-    expect(loginCodeUsesNumericKeyboard('921234567890'), isTrue);
+    for (var prefix = 90; prefix <= 99; prefix++) {
+      expect(loginCodeUsesNumericKeyboard('${prefix}123456'), isTrue);
+    }
     expect(loginCodeUsesNumericKeyboard('971234567890'), isTrue);
   });
 

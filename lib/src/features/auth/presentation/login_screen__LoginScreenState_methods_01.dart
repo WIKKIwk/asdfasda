@@ -82,6 +82,7 @@ extension __LoginScreenStateAstPart01 on _LoginScreenState {
     _applyStateChange(() {
       errorText = null;
       loading = true;
+      _showCode = false;
     });
 
     try {

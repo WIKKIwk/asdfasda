@@ -101,7 +101,7 @@ extension MobileApiAuthProfile on MobileApi {
     final http.Response response = await request(
       uri,
       headers: {'Content-Type': 'application/json'},
-      body: jsonEncode({'phone': phone, 'code': code}),
+      body: jsonEncode({'phone': _loginPhone(phone) ?? phone, 'code': code}),
     );
 
     if (response.statusCode != 200) {
@@ -265,7 +265,7 @@ extension MobileApiAuthProfile on MobileApi {
   }
 
   Future<SessionProfile> profile({bool onlyWhenApparatusChanged = false}) async {
-    final readScope = currentSessionReadScope();
+    final owner = currentSessionReadScope();
     final originalPhone = AppSession.instance.profile?.phone;
     final http.Response response = await _sendAuthorized(
       () => _get(
@@ -279,11 +279,23 @@ extension MobileApiAuthProfile on MobileApi {
     final SessionProfile profile = _profilePreservingCapabilities(
       jsonDecode(response.body) as Map<String, dynamic>,
     );
-    if (readScope != currentSessionReadScope()) {
-      throw const MobileApiException(code: 'session_scope_changed', message: '');
-    }
-    // A profile read started before credential rotation can arrive after it.
+    return _applyProfileResponse(profile, owner, originalPhone,
+        onlyWhenApparatusChanged: onlyWhenApparatusChanged);
+  }
+
+  Future<SessionProfile> _applyProfileResponse(
+    SessionProfile profile,
+    String expectedScope,
+    String? originalPhone, {
+    bool onlyWhenApparatusChanged = false,
+  }) async {
     final current = AppSession.instance.profile;
+    if (expectedScope != currentSessionReadScope() ||
+        !_sameServerAccount(current, profile)) {
+      throw const MobileApiException(
+          code: 'session_scope_changed', message: '');
+    }
+    // A profile read, nickname or avatar response can predate a credential edit.
     if (current != null && originalPhone != current.phone) return current;
     if (!onlyWhenApparatusChanged ||
         !setEquals(
@@ -296,6 +308,8 @@ extension MobileApiAuthProfile on MobileApi {
   }
 
   Future<SessionProfile> updateNickname(String nickname) async {
+    final owner = currentSessionReadScope();
+    final originalPhone = AppSession.instance.profile?.phone;
     final http.Response response = await _sendAuthorized(
       () => _put(
         Uri.parse('$baseUrl/v1/mobile/profile'),
@@ -310,14 +324,15 @@ extension MobileApiAuthProfile on MobileApi {
     final SessionProfile profile = _profilePreservingCapabilities(
       jsonDecode(response.body) as Map<String, dynamic>,
     );
-    await AppSession.instance.updateProfile(profile);
-    return profile;
+    return _applyProfileResponse(profile, owner, originalPhone);
   }
 
   Future<SessionProfile> uploadAvatar({
     required List<int> bytes,
     required String filename,
   }) async {
+    final owner = currentSessionReadScope();
+    final originalPhone = AppSession.instance.profile?.phone;
     final streamed = await _sendMultipartAuthorized(() {
       final request = http.MultipartRequest(
         'POST',
@@ -336,8 +351,7 @@ extension MobileApiAuthProfile on MobileApi {
     final SessionProfile profile = _profilePreservingCapabilities(
       jsonDecode(response.body) as Map<String, dynamic>,
     );
-    await AppSession.instance.updateProfile(profile);
-    return profile;
+    return _applyProfileResponse(profile, owner, originalPhone);
   }
 
   SessionProfile _profilePreservingCapabilities(Map<String, dynamic> json) {

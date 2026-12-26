@@ -7,6 +7,7 @@ import 'package:accord_mobile_v2/src/core/session/accounts/saved_account_runtime
 import 'package:accord_mobile_v2/src/core/session/session_read_scope.dart';
 import 'package:accord_mobile_v2/src/core/session/state/app_session.dart';
 import 'package:accord_mobile_v2/src/core/test_mode/test_mode_controller.dart';
+import 'package:accord_mobile_v2/src/features/auth/presentation/login_screen.dart';
 import 'package:accord_mobile_v2/src/features/shared/models/app_models.dart';
 import 'package:accord_mobile_v2/src/features/shared/presentation/profile_screen.dart';
 import 'package:cupertino_ui/cupertino_ui.dart'
@@ -95,6 +96,39 @@ void main() {
           }),
           200);
 
+  test('a formatted phone accepted by profile settings also works on login',
+      () async {
+    await http.runWithClient(() async {
+      final result = await api.authenticateAccount(
+          phone: '+998 (90) 111-22-35', code: '40123456');
+      expect(result.profile.ref, worker.ref);
+    },
+        () => MockClient((request) async {
+              expect(jsonDecode(request.body),
+                  {'phone': '+998901112235', 'code': '40123456'});
+              return success();
+            }));
+  });
+
+  testWidgets('login conceals personal codes and only reveals them on request',
+      (tester) async {
+    await tester.pumpWidget(app(const LoginScreen()));
+    await tester.pump(const Duration(seconds: 1));
+    final code = find.byType(TextField).at(1);
+    expect(tester.widget<TextField>(code).obscureText, isTrue);
+    await tester.enterText(code, '93123456');
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(tester.widget<TextField>(code).keyboardType, TextInputType.number);
+    final toggle = find.byKey(const ValueKey('login-code-visibility'));
+    await tester.ensureVisible(toggle);
+    await tester.tap(toggle);
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(tester.widget<TextField>(code).obscureText, isFalse);
+    await tester.tap(toggle);
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(tester.widget<TextField>(code).obscureText, isTrue);
+  });
+
   test('a reassigned phone cannot change the account during automatic login',
       () async {
     final id = await seed();
@@ -156,22 +190,49 @@ void main() {
     expect((await runtime.store.sessionFor(id))!.token, 'old');
   });
 
-  test('a late profile response cannot restore the old phone', () async {
+  final profileRequests = {
+    'profile': () => api.profile(),
+    'nickname': () => api.updateNickname('Ali'),
+    'avatar': () => api.uploadAvatar(bytes: [1], filename: 'avatar.jpg'),
+  };
+  for (final request in profileRequests.entries) {
+    test('a late ${request.key} response cannot restore the old phone',
+        () async {
+      final id = await seed();
+      await http.runWithClient(() async {
+        final current = await request.value();
+        expect(current.phone, '+998901112235');
+        expect((await runtime.store.sessionFor(id))!.account.profile.phone,
+            current.phone);
+        expect(AppSession.instance.profile!.phone, current.phone);
+      },
+          () => MockClient((call) async {
+                if (call.url.path == '/v1/mobile/profile/credentials') {
+                  return success();
+                }
+                await api.changeCredentials(
+                    scope: currentSessionReadScope(),
+                    code: '401234',
+                    phone: '901112235');
+                return http.Response(jsonEncode(worker.toJson()), 200);
+              }));
+    });
+  }
+
+  test('a profile response for another employee cannot replace the login',
+      () async {
     final id = await seed();
     await http.runWithClient(() async {
-      final current = await api.profile();
-      expect(current.phone, '+998901112235');
-      expect((await runtime.store.sessionFor(id))!.account.profile.phone,
-          current.phone);
+      await expectLater(
+          api.updateNickname('Ali'),
+          throwsA(isA<MobileApiException>()
+              .having((e) => e.code, 'code', 'session_scope_changed')));
     },
-        () => MockClient((request) async {
-              if (request.method == 'PUT') return success();
-              await api.changeCredentials(
-                  scope: currentSessionReadScope(),
-                  code: '401234',
-                  phone: '901112235');
-              return http.Response(jsonEncode(worker.toJson()), 200);
-            }));
+        () => MockClient((_) async => http.Response(
+            jsonEncode({...worker.toJson(), 'ref': 'other'}), 200)));
+    expect(AppSession.instance.profile!.ref, worker.ref);
+    expect(
+        (await runtime.store.sessionFor(id))!.account.profile.ref, worker.ref);
   });
 
   test('change updates the same saved account, session, phone and code',

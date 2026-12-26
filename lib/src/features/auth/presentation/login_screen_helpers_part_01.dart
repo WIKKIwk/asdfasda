@@ -15,7 +15,8 @@ bool loginCodeUsesNumericKeyboard(String code) {
     return true;
   }
 
-  return const {'40', '50', '80', '92', '97'}.contains(trimmed.substring(0, 2));
+  final prefix = trimmed.substring(0, 2);
+  return UserRole.values.any((role) => employeeCodePrefix(role) == prefix);
 }
 
 class LoginScreen extends StatefulWidget {

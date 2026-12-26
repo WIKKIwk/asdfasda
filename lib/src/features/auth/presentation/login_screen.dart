@@ -36,6 +36,7 @@ class _LoginScreenState extends State<LoginScreen> {
   final FocusNode codeFocusNode = FocusNode();
   String? errorText;
   bool loading = false;
+  bool _showCode = false;
   double _backSwipeOffset = 0;
   int? _backSwipePointer;
   Offset? _backSwipeStartGlobal;
@@ -80,6 +81,15 @@ class _LoginScreenState extends State<LoginScreen> {
         final theme = Theme.of(context);
         final scheme = theme.colorScheme;
         final l10n = AppLocalizations.of(context);
+        final codeVisibilityButton = IconButton(
+          key: const ValueKey('login-code-visibility'),
+          tooltip: _showCode ? l10n.hideLoginCode : l10n.showLoginCode,
+          onPressed:
+              loading ? null : () => setState(() => _showCode = !_showCode),
+          icon: Icon(_showCode
+              ? Icons.visibility_off_outlined
+              : Icons.visibility_outlined),
+        );
         final bool isDark = ThemeController.instance.isDark;
         final Color authBackgroundColor =
             isDark ? const Color(0xFF000000) : scheme.surfaceContainerLow;
@@ -242,6 +252,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                             const SizedBox(height: 14),
                                             TextField(
                                               controller: codeController,
+                                              obscureText: !_showCode,
                                               focusNode: codeFocusNode,
                                               textInputAction:
                                                   TextInputAction.done,
@@ -267,10 +278,8 @@ class _LoginScreenState extends State<LoginScreen> {
                                               },
                                               decoration: InputDecoration(
                                                 labelText: l10n.codeLabel,
-                                                hintText:
-                                                    _numericRolePrefixSelected
-                                                        ? '40XXXXXXXXXX'
-                                                        : '10XXXXXXXXXX',
+                                                suffixIcon:
+                                                    codeVisibilityButton,
                                                 prefixIcon: const Icon(
                                                   Icons.password_outlined,
                                                 ),
