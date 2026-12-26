@@ -1,4 +1,6 @@
 import '../../../core/api/mobile_api.dart';
+import '../../../core/security/google_identity.dart';
+import '../../../core/session/session_read_scope.dart';
 import '../../../core/security/state/security_controller.dart';
 import '../../../app/app_routes.dart';
 import '../../../core/localization/app_localizations.dart';
@@ -59,6 +61,7 @@ import 'package:image_picker/image_picker.dart';
 part 'profile_screen__ProfileScreenState_methods_01.dart';
 part 'profile_screen__ProfileScreenState_methods_02.dart';
 part 'profile_screen_widgets_part_01.dart';
+part 'profile_google.dart';
 part 'profile_screen_widgets_part_02.dart';
 part 'profile_screen_widgets_part_03.dart';
 part 'profile_screen_declarations_part_04.dart';

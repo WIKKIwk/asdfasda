@@ -60,6 +60,7 @@ extension SavedAccountStoreAstPart01 on SavedAccountStore {
     required String token,
     required String phone,
     required String code,
+    String? googleLinkId,
     required bool makeActive,
     DateTime? lastUsedAt,
   }) async {
@@ -94,7 +95,8 @@ extension SavedAccountStoreAstPart01 on SavedAccountStore {
       jsonEncode(<String, String>{
         'token': normalizedToken,
         'phone': phone.trim(),
-        'code': code.trim(),
+        'code': googleLinkId == null ? code.trim() : '',
+        if (googleLinkId != null) 'google_link_id': googleLinkId,
       }),
     );
     _accounts[id] = account;
@@ -213,6 +215,7 @@ extension SavedAccountStoreAstPart01 on SavedAccountStore {
         token: token,
         phone: decoded['phone']?.toString().trim() ?? '',
         code: decoded['code']?.toString().trim() ?? '',
+        googleLinkId: decoded['google_link_id'] as String?,
       );
     } on Object {
       return null;

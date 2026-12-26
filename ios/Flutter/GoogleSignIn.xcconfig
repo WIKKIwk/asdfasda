@@ -1,0 +1,2 @@
+// Replace with REVERSED_CLIENT_ID for the Google iOS client when enabling sign-in.
+GOOGLE_REVERSED_CLIENT_ID = $(PRODUCT_BUNDLE_IDENTIFIER).google-disabled

@@ -61,6 +61,7 @@ class AccountSwitchController {
     required String token,
     required String phone,
     required String code,
+    String? googleLinkId,
     WerkaHomeData? werkaHomeBootstrap,
   }) async {
     return _runExclusive(() async {
@@ -70,6 +71,7 @@ class AccountSwitchController {
         token: token,
         phone: phone,
         code: code,
+        googleLinkId: googleLinkId,
         makeActive: false,
       );
       return _switchToUnlocked(
@@ -159,6 +161,7 @@ class AccountSwitchController {
         token: refreshed.token,
         phone: target.phone,
         code: target.code,
+        googleLinkId: target.googleLinkId,
         makeActive: false,
       );
       target = SavedAccountSession(
@@ -166,6 +169,7 @@ class AccountSwitchController {
         token: refreshed.token,
         phone: target.phone,
         code: target.code,
+        googleLinkId: target.googleLinkId,
       );
       werkaHomeBootstrap = refreshed.werkaHomeBootstrap;
     }

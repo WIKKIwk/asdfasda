@@ -3,6 +3,7 @@ import '../../features/directory/logic/assignment_scope.dart';
 import '../../features/production/logic/apparatus_queue_state.dart';
 import '../production/production_day.dart';
 import '../session/session_read_scope.dart';
+import '../security/google_identity.dart';
 import '../models/order_product.dart';
 import '../models/production_combo.dart';
 export '../models/production_combo.dart';
@@ -140,6 +141,7 @@ part 'admin/mobile_api_reactivation_reclose.dart';
 part 'admin/mobile_api_factory_locations.dart';
 part 'admin/mobile_api_inventory_movements.dart';
 part 'auth/mobile_api_auth_profile.dart';
+part 'auth/mobile_api_google.dart';
 part 'calculate/mobile_api_calculate.dart';
 part 'chat/mobile_api_chat.dart';
 part 'boyoqchi/mobile_api_boyoqchi.dart';
@@ -609,24 +611,27 @@ class MobileApi {
           final savedSession =
               activeId == null ? null : await store.sessionFor(activeId);
           if (savedSession == null ||
-              savedSession.phone.isEmpty ||
-              savedSession.code.isEmpty) {
+              (savedSession.googleLinkId == null &&
+                  (savedSession.phone.isEmpty || savedSession.code.isEmpty))) {
             await store.clearActive();
             await AppSession.instance.clear();
             return false;
           }
           try {
-            final result = await _loginAt(
-              targetBaseUrl: savedSession.account.baseUrl,
-              phone: savedSession.phone,
-              code: savedSession.code,
-            );
+            final result = savedSession.googleLinkId == null
+                ? await _loginAt(
+                    targetBaseUrl: savedSession.account.baseUrl,
+                    phone: savedSession.phone,
+                    code: savedSession.code,
+                  )
+                : await refreshGoogleAccount(savedSession, interactive: false);
             await store.upsertAuthenticated(
               baseUrl: savedSession.account.baseUrl,
               profile: result.profile,
               token: result.token,
               phone: savedSession.phone,
               code: savedSession.code,
+              googleLinkId: savedSession.googleLinkId,
               makeActive: true,
             );
             await AppSession.instance.setSession(

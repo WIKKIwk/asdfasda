@@ -86,6 +86,12 @@ class _ProfileSettingsSheet extends StatelessWidget {
                 onTap: onSelectServer,
               ),
             ),
+            if (GoogleIdentity.enabled && !AppSession.instance.isTestModeSession) ...[
+              const SizedBox(height: 16),
+              _ProfileSettingsRowPadding(
+                child: _GoogleProfileRow(key: ValueKey(currentSessionReadScope())),
+              ),
+            ],
             const SizedBox(height: 22),
             Divider(
               height: 1,

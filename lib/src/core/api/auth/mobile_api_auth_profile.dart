@@ -108,6 +108,10 @@ extension MobileApiAuthProfile on MobileApi {
       throw _MobileLoginException(response.statusCode);
     }
 
+    return _decodeLogin(response);
+  }
+
+  AuthenticatedMobileAccount _decodeLogin(http.Response response, {String? googleLinkId}) {
     final decoded = jsonDecode(response.body);
     if (decoded is! Map) {
       throw _MobileLoginException(response.statusCode);
@@ -142,6 +146,7 @@ extension MobileApiAuthProfile on MobileApi {
         ? WerkaHomeData.fromJson(json['werka_home'] as Map<String, dynamic>)
         : null;
     return AuthenticatedMobileAccount(
+      googleLinkId: googleLinkId,
       token: token,
       profile: profile,
       werkaHome: werkaHome,
@@ -353,11 +358,13 @@ class AuthenticatedMobileAccount {
     required this.token,
     required this.profile,
     required this.werkaHome,
+    this.googleLinkId,
   });
 
   final String token;
   final SessionProfile profile;
   final WerkaHomeData? werkaHome;
+  final String? googleLinkId;
 }
 
 class _MobileLoginException implements Exception {

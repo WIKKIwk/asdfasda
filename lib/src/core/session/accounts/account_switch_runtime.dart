@@ -16,10 +16,14 @@ AccountSwitchController createRuntimeAccountSwitchController() {
     ),
     clearAfterLogout: SecurityController.instance.clearForLogout,
     reauthenticateSavedSession: (session) async {
-      final authenticated = await MobileApi.instance.authenticateAccount(
-        phone: session.phone,
-        code: session.code,
-      );
+      final authenticated = session.googleLinkId == null
+          ? await MobileApi.instance.authenticateAccount(
+              phone: session.phone,
+              code: session.code,
+            )
+          : await MobileApi.instance.refreshGoogleAccount(
+              session, interactive: true,
+            );
       return RefreshedSavedAccountSession(
         token: authenticated.token,
         profile: authenticated.profile,

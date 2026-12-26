@@ -94,10 +94,12 @@ class SavedAccountSession {
     required this.token,
     required this.phone,
     required this.code,
+    this.googleLinkId,
   });
 
   final SavedAccount account;
   final String token;
   final String phone;
   final String code;
+  final String? googleLinkId;
 }

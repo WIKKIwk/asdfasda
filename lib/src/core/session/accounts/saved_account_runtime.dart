@@ -100,6 +100,7 @@ class SavedAccountRuntime {
           token: session.token,
           phone: session.phone,
           code: session.code,
+          googleLinkId: session.googleLinkId,
           makeActive: false,
           lastUsedAt: account.lastUsedAt,
         );

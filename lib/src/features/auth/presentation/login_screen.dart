@@ -1,6 +1,9 @@
 import '../../../core/widgets/navigation/native_back_button.dart';
 import '../../../app/app_router.dart';
 import '../../../core/api/mobile_api.dart';
+import '../../../core/security/google_identity.dart';
+import '../../../core/session/session_read_scope.dart';
+import '../../../core/session/accounts/saved_account_runtime.dart';
 import '../../../core/app_preview.dart';
 import '../../../core/localization/app_localizations.dart';
 import '../../../core/localization/locale_controller.dart';
@@ -22,6 +25,7 @@ import 'dart:async';
 
 part 'login_screen__LoginScreenState_methods_01.dart';
 part 'login_screen_helpers_part_01.dart';
+part 'login_google.dart';
 
 class _LoginScreenState extends State<LoginScreen> {
   void _applyStateChange(void Function() update) => setState(update);
@@ -276,6 +280,10 @@ class _LoginScreenState extends State<LoginScreen> {
                                         ),
                                       ),
                                     ),
+                                    if (GoogleIdentity.enabled && SavedAccountRuntime.instance.isInitialized) ...[
+                                      const SizedBox(height: 16),
+                                      _GoogleLoginButton(onPressed: loading ? null : _googleLogin),
+                                    ],
                                     if (errorText != null) ...[
                                       const SizedBox(height: 14),
                                       SmoothAppear(

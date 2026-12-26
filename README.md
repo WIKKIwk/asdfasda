@@ -49,6 +49,29 @@ a new revision and explicit tooling assignment; quantity-only calculations reuse
 the existing revision. This requires a backend with migration
 `0169_combo_catalog` and the combo catalog API.
 
+### Optional Google sign-in on Android and iOS
+
+Phone and code sign-in remains available. Google controls stay hidden without
+build configuration and when a saved server differs from the compiled ERP
+endpoint. Use a separate Web client ID per deployment.
+
+1. Enable ERP migration `0267_google_account_links` and configure the same
+   `GOOGLE_WEB_CLIENT_ID` on the server and in the mobile build.
+2. Register the Android package and each signing certificate SHA-1 in the
+   same Google project. Pass `--dart-define=GOOGLE_WEB_CLIENT_ID=<web-client-id>`
+   to Flutter for Android and iOS.
+3. For iOS, also pass `--dart-define=GOOGLE_IOS_CLIENT_ID=<ios-client-id>`
+   and set `GOOGLE_REVERSED_CLIENT_ID` in `ios/Flutter/GoogleSignIn.xcconfig`
+   to that client's reversed URL scheme. Use the Runner bundle ID. Keep the
+   existing Swift Package Manager integration.
+4. Sign in by phone, open profile settings, select Google Account and confirm
+   with the current access code. Check both login methods, profile selection
+   for separately linked roles, and the rejection of an unlinked Google account.
+
+The app sends the Google ID token to ERP only during authentication or linking.
+Saved Google sessions use the ERP token and an opaque link ID. The Google
+button image comes from the [official Google sign-in assets](https://developers.google.com/identity/branding-guidelines).
+
 ## Development
 
 Requirements:
