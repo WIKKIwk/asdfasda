@@ -13,12 +13,8 @@ Future<SavedBackupFile> saveBackupStream({
   final documents = await getApplicationDocumentsDirectory();
   final directory = Directory('${documents.path}/Backups');
   await directory.create(recursive: true);
-  final safeName = _safeFilename(filename);
-  final temporary = File('${directory.path}/$safeName.part');
-  final target = File('${directory.path}/$safeName');
-  if (await temporary.exists()) {
-    await temporary.delete();
-  }
+  final (safeName, temporary, target) =
+      await _reserveBackupFile(directory, _safeFilename(filename));
   var received = 0;
   var lastPercent = -1;
   try {
@@ -51,6 +47,28 @@ Future<SavedBackupFile> saveBackupStream({
   }
   onProgress?.call(received, contentLength);
   return SavedBackupFile(filename: safeName, path: target.path);
+}
+
+// The server reuses the database name across snapshots. Reserve a private
+// writer slot without replacing a previous download or another active stream.
+Future<(String, File, File)> _reserveBackupFile(
+  Directory directory,
+  String name,
+) async {
+  for (var copy = 1;; copy++) {
+    final candidate = copy == 1 ? name : '$copy-$name';
+    final target = File('${directory.path}/$candidate');
+    final temporary = File('${target.path}.part');
+    if (await target.exists()) continue;
+    try {
+      await temporary.create(exclusive: true);
+    } on PathExistsException {
+      continue;
+    }
+    // Another download could have renamed its file just before our create.
+    if (!await target.exists()) return (candidate, temporary, target);
+    await temporary.delete();
+  }
 }
 
 String _safeFilename(String value) {

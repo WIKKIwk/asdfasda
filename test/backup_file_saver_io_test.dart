@@ -34,6 +34,29 @@ void main() {
     expect(progress.length, lessThanOrEqualTo(101));
   });
 
+  test('same-name downloads preserve both full backups and their import suffix', () async {
+    const name = 'mini.accord-backup.tar.gz';
+    final files = await Future.wait([
+      for (final byte in [1, 2])
+        saveBackupStream(
+          filename: name,
+          stream: Stream.value([byte]),
+          contentLength: 1,
+        ),
+    ]);
+    expect(files[0].path, isNot(files[1].path));
+    for (var i = 0; i < files.length; i++) {
+      expect(files[i].filename, endsWith('.accord-backup.tar.gz'));
+      expect(await File(files[i].path).readAsBytes(), [i + 1]);
+    }
+    final third = await saveBackupStream(
+      filename: name, stream: Stream.value([3]), contentLength: 1,
+    );
+    expect(files.map((file) => file.path), isNot(contains(third.path)));
+    expect(await File(third.path).readAsBytes(), [3]);
+    expect(Directory('${temp.path}/Backups').listSync(), hasLength(3));
+  });
+
   test('truncation or a late checksum error preserves an earlier good file',
       () async {
     final target = File('${temp.path}/Backups/test.dump');

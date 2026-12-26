@@ -195,6 +195,15 @@ extension MobileApiAdminSettingsMonitor on MobileApi {
     return AdminServerMonitorBackupSnapshot.fromJson(payload);
   }
 
+  void _checkBackupScope(String scope) {
+    if (scope != currentSessionReadScope()) {
+      throw const MobileApiException(
+        code: 'session_scope_changed',
+        message: 'Akkaunt yoki server o‘zgardi',
+      );
+    }
+  }
+
   Future<AdminServerMonitorBackupSnapshot> adminImportBackup({
     required String filename,
     required int contentLength,
@@ -242,43 +251,70 @@ extension MobileApiAdminSettingsMonitor on MobileApi {
       return ready;
     }
 
+    _checkBackupScope(scope);
+    if (contentLength > 8 * 1024 * 1024 * 1024) {
+      throw MobileApiException(
+        code: 'backup_import_too_large',
+        message: _backupErrorMessage('backup_import_too_large'),
+      );
+    }
     if (kind == AdminBackupImportKind.full) {
       return _importFullBackup(openStream(), contentLength, scope, onProgress);
     }
 
     final response = await _sendStreamedAuthorized(() async {
+      _checkBackupScope(scope);
       final request = http.StreamedRequest(
         'POST',
         Uri.parse('${MobileApi.baseUrl}/v1/mobile/admin/system/backups/import'),
       )
         ..headers.addAll(_headers(requireToken()))
         ..headers['Content-Type'] = 'application/octet-stream'
-        ..headers['X-Backup-Filename'] = normalizedFilename
+        ..headers['X-Backup-Filename'] =
+            RegExp(r'^[a-zA-Z0-9_.-]{1,200}$').hasMatch(normalizedFilename)
+                ? normalizedFilename
+                : 'import.dump'
         ..contentLength = contentLength;
       // Start the request before closing the sink. StreamedRequest.close() may
       // wait for a listener, so awaiting close before send() deadlocks forever.
       final responseFuture = _httpClient.send(request);
-      var received = 0;
-      try {
-        await request.sink.addStream(
-          openStream().map((chunk) {
-            received += chunk.length;
+      // The transport can fail before the file stream is closed. Keep the
+      // original future for the caller and handle any early asynchronous error.
+      responseFuture.ignore();
+      // The server can start the restore as soon as Content-Length bytes
+      // arrive. Hold the final chunk until clean EOF and a final scope check.
+      Stream<List<int>> checkedUpload() async* {
+        var received = 0;
+        List<int>? last;
+        await for (final chunk in openStream()) {
+          if (chunk.isEmpty) continue;
+          _checkBackupScope(scope);
+          received += chunk.length;
+          if (received > contentLength) {
+            throw const MobileApiException(
+              code: 'backup_import_invalid',
+              message: 'Backup fayli kutilgan hajmdan katta',
+            );
+          }
+          if (received == contentLength) {
+            last = chunk;
+          } else {
             onProgress?.call(received, contentLength);
-            if (received > contentLength) {
-              throw const MobileApiException(
-                code: 'backup_import_invalid',
-                message: 'Backup fayli kutilgan hajmdan katta',
-              );
-            }
-            return chunk;
-          }),
-        );
-        if (received != contentLength) {
+            yield chunk;
+          }
+        }
+        _checkBackupScope(scope);
+        if (last == null) {
           throw const MobileApiException(
             code: 'backup_import_invalid',
             message: 'Backup fayli to‘liq o‘qilmadi',
           );
         }
+        yield last;
+      }
+
+      try {
+        await request.sink.addStream(checkedUpload());
         await request.sink.close();
       } catch (_) {
         try {
@@ -307,7 +343,16 @@ extension MobileApiAdminSettingsMonitor on MobileApi {
         statusCode: body.statusCode,
       );
     }
-    return AdminServerMonitorBackupSnapshot.fromJson(payload);
+    _checkBackupScope(scope);
+    final job = AdminServerMonitorBackupSnapshot.fromJson(payload);
+    if (job.id.trim().isEmpty) {
+      throw const MobileApiException(
+        code: 'backup_import_invalid',
+        message: 'Backup importi tasdiqlanmadi',
+      );
+    }
+    onProgress?.call(contentLength, contentLength);
+    return job;
   }
 
   Future<AdminServerMonitorBackupSnapshot> _importFullBackup(
@@ -316,10 +361,6 @@ extension MobileApiAdminSettingsMonitor on MobileApi {
     String scope,
     void Function(int, int)? progress,
   ) async {
-    if (total > 8 * 1024 * 1024 * 1024) {
-      throw MobileApiException(code: 'backup_import_too_large',
-          message: _backupErrorMessage('backup_import_too_large'));
-    }
     final uri = Uri.parse('${MobileApi.baseUrl}/v1/mobile/admin/system/backups/import');
     const limit = 8 * 1024 * 1024;
     final buffer = Uint8List(total < limit ? total : limit);
@@ -331,10 +372,7 @@ extension MobileApiAdminSettingsMonitor on MobileApi {
 
     Future<Map<String, dynamic>> send() async {
       final response = await _sendAuthorized(() {
-        if (scope != currentSessionReadScope()) {
-          throw const MobileApiException(
-              code: 'session_scope_changed', message: 'Akkaunt yoki server o‘zgardi');
-        }
+        _checkBackupScope(scope);
         return _httpClient.post(uri,
           headers: {
             ..._headers(requireToken()),
@@ -358,9 +396,9 @@ extension MobileApiAdminSettingsMonitor on MobileApi {
         throw MobileApiException(code: code, message: _backupErrorMessage(code),
             statusCode: response.statusCode);
       }
+      _checkBackupScope(scope);
       offset += used;
       used = 0;
-      progress?.call(offset, total);
       return result;
     }
 
@@ -380,21 +418,25 @@ extension MobileApiAdminSettingsMonitor on MobileApi {
             throw invalid;
           }
           id = next;
+          progress?.call(offset, total);
         }
       }
     }
     // Only the last chunk queues a restore. Wait for clean EOF before sending it.
     if (offset + used != total) throw invalid;
     final job = AdminServerMonitorBackupSnapshot.fromJson(await send());
-    if (job.id.isEmpty || (id != null && id != job.id)) throw invalid;
+    if (job.id.trim().isEmpty || (id != null && id != job.id)) throw invalid;
+    progress?.call(offset, total);
     return job;
   }
 
   Future<AdminBackupDownload> adminDownloadBackup(
     String backupId, {
+    String? artifactName,
     String? checksumSha256,
     int? sizeBytes,
   }) async {
+    final scope = currentSessionReadScope();
     final id = backupId.trim();
     if (id.isEmpty) {
       throw const MobileApiException(
@@ -418,6 +460,7 @@ extension MobileApiAdminSettingsMonitor on MobileApi {
       throw StateError('Invalid backup checksum');
     }
     final response = await _sendMultipartAuthorized(() {
+      _checkBackupScope(scope);
       final request = http.Request('GET', uri)
         ..headers.addAll(_headers(requireToken()));
       if (!kIsWeb && expected.isNotEmpty && (sizeBytes ?? 0) > 0) {
@@ -443,41 +486,48 @@ extension MobileApiAdminSettingsMonitor on MobileApi {
         statusCode: response.statusCode,
       );
     }
+    // Content-Disposition can be hidden by a proxy or browser. Keep the
+    // catalog filename so a full restore never gets routed to the dump API.
+    final catalogName = artifactName?.trim() ?? '';
     return AdminBackupDownload(
-      filename: _downloadFilename(
-        response.headers['content-disposition'] ?? '',
-      ),
+      filename: AdminBackupImportKind.fromFilename(catalogName) != null
+          ? catalogName
+          : _downloadFilename(response.headers['content-disposition'] ?? ''),
       contentType:
           response.headers['content-type'] ?? 'application/octet-stream',
       contentLength: (sizeBytes ?? 0) > 0 ? sizeBytes! : response.contentLength ?? 0,
-      stream: expected.isEmpty
-          ? response.stream
-          : _verifyBackupStream(response.stream, expected, sizeBytes),
+      stream: _verifyBackupStream(response.stream, expected, sizeBytes, scope),
     );
   }
 
   Stream<List<int>> _verifyBackupStream(
-      Stream<List<int>> stream, String expected, int? sizeBytes) async* {
+      Stream<List<int>> stream, String expected, int? sizeBytes, String scope) async* {
     String? actual;
-    final sink = sha256.startChunkedConversion(
+    final sink = expected.isEmpty ? null : sha256.startChunkedConversion(
       ChunkedConversionSink<Digest>.withCallback(
         (values) => actual = values.single.toString(),
       ),
     );
     var received = 0;
+    var nextScopeCheck = 0;
     try {
       await for (final chunk in stream) {
+        if (received >= nextScopeCheck) {
+          _checkBackupScope(scope);
+          nextScopeCheck = received + 1024 * 1024;
+        }
         received += chunk.length;
-        sink.add(chunk);
+        sink?.add(chunk);
         yield chunk;
       }
     } finally {
-      sink.close();
+      sink?.close();
     }
+    _checkBackupScope(scope);
     if (sizeBytes != null && sizeBytes > 0 && received != sizeBytes) {
       throw StateError('Backup download size mismatch');
     }
-    if (actual != expected) {
+    if (expected.isNotEmpty && actual != expected) {
       throw StateError('Backup download checksum mismatch');
     }
   }

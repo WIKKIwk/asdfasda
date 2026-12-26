@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:accord_mobile_v2/src/core/api/mobile_api.dart';
+import 'package:accord_mobile_v2/src/core/network/server_endpoint_store.dart';
 import 'package:accord_mobile_v2/src/core/session/state/app_session.dart';
 import 'package:accord_mobile_v2/src/core/test_mode/test_mode_controller.dart';
 import 'package:crypto/crypto.dart';
@@ -136,6 +137,82 @@ void main() {
     }
   });
 
+  test('the catalog preserves archive type if a proxy drops or changes the filename', () async {
+    await TestModeController.instance.setEnabled(false);
+    AppSession.instance.token = 'token';
+    addTearDown(() => AppSession.instance.token = null);
+    final bytes = utf8.encode('archive');
+    for (final header in ['', 'attachment; filename="backup.dump"']) {
+      final client = MockClient((_) async => http.Response.bytes(bytes, 200,
+          headers: {'content-disposition': header}));
+      final download = await http.runWithClient(
+        () => MobileApi.instance.adminDownloadBackup('job',
+            artifactName: 'erp.accord-backup.tar.gz',
+            checksumSha256: sha256.convert(bytes).toString(),
+            sizeBytes: bytes.length),
+        () => client,
+      );
+      expect(download.filename, 'erp.accord-backup.tar.gz');
+      expect(AdminBackupImportKind.fromFilename(download.filename),
+          AdminBackupImportKind.full);
+      expect(await download.stream.expand((chunk) => chunk).toList(), bytes);
+    }
+  });
+
+  test('switching servers prevents a pending backup from being saved or uploaded', () async {
+    await TestModeController.instance.setEnabled(false);
+    final store = ServerEndpointStore.instance;
+    final previous = store.baseUrl;
+    AppSession.instance.token = 'token';
+    addTearDown(() async {
+      AppSession.instance.token = null;
+      await store.setBaseUrl(previous);
+    });
+    final data = utf8.encode('archive');
+    final client = MockClient((request) async {
+      expect(request.method, 'GET');
+      return http.Response.bytes(data, 200);
+    });
+    final download = await http.runWithClient(
+      () => MobileApi.instance.adminDownloadBackup('job',
+          checksumSha256: sha256.convert(data).toString(), sizeBytes: data.length),
+      () => client,
+    );
+    final changed = throwsA(isA<MobileApiException>()
+        .having((e) => e.code, 'code', 'session_scope_changed'));
+    await store.setBaseUrl('https://test-backup.invalid');
+    await expectLater(download.stream.drain<void>(), changed);
+
+    Stream<List<int>> source() async* {
+      yield data;
+      await store.setBaseUrl(previous);
+    }
+    await expectLater(http.runWithClient(
+        () => MobileApi.instance.adminImportBackup(filename: 'archive.tar.gz',
+            contentLength: data.length, openStream: source),
+        () => client), changed);
+  });
+
+  test('an invalid chunk acknowledgement never sends the next block', () async {
+    await TestModeController.instance.setEnabled(false);
+    AppSession.instance.token = 'token';
+    addTearDown(() => AppSession.instance.token = null);
+    var requests = 0;
+    final client = MockClient((_) async {
+      requests++;
+      return http.Response('{"received":2,"upload_id":"pending"}', 200);
+    });
+    const size = 8 * 1024 * 1024 + 1;
+    await expectLater(http.runWithClient(
+      () => MobileApi.instance.adminImportBackup(
+        filename: 'archive.tar.gz', contentLength: size,
+        openStream: () => Stream.value(Uint8List(size)),
+      ), () => client,
+    ), throwsA(isA<MobileApiException>()
+        .having((e) => e.code, 'code', 'backup_import_invalid')));
+    expect(requests, 1);
+  });
+
   test('full backup imports send bounded authenticated parts and wait for EOF',
       () async {
     await TestModeController.instance.setEnabled(false);
@@ -192,6 +269,101 @@ void main() {
           openStream: () => Stream.value([1, 2]),
         ), () => client,
       ), throwsA(isA<MobileApiException>().having((e) => e.code, 'code', 'backup_import_invalid')));
+    }
+  });
+
+  test('both backup formats reject oversized files before opening the stream', () async {
+    await TestModeController.instance.setEnabled(false);
+    for (final name in ['archive.tar.gz', 'old.dump']) {
+      await expectLater(
+        MobileApi.instance.adminImportBackup(
+          filename: name,
+          contentLength: 8 * 1024 * 1024 * 1024 + 1,
+          openStream: () => fail('must not open oversized backup'),
+        ),
+        throwsA(isA<MobileApiException>()
+            .having((e) => e.code, 'code', 'backup_import_too_large')),
+      );
+    }
+  });
+
+  test('invalid final acknowledgement never reports a successful transfer', () async {
+    await TestModeController.instance.setEnabled(false);
+    AppSession.instance.token = 'token';
+    addTearDown(() => AppSession.instance.token = null);
+    for (final name in ['archive.tar.gz', 'old.dump']) {
+      final client = MockClient((_) async => http.Response('{}', 202));
+      final progress = <int>[];
+      await expectLater(
+        http.runWithClient(
+          () => MobileApi.instance.adminImportBackup(
+            filename: name,
+            contentLength: 2,
+            openStream: () => Stream.value([1, 2]),
+            onProgress: (sent, _) => progress.add(sent),
+          ),
+          () => client,
+        ),
+        throwsA(isA<MobileApiException>()
+            .having((e) => e.code, 'code', 'backup_import_invalid')),
+      );
+      expect(progress, isNot(contains(2)));
+    }
+  });
+
+  test('a database dump is not completely sent if the source changes server at EOF', () async {
+    await TestModeController.instance.setEnabled(false);
+    AppSession.instance.token = 'token';
+    final store = ServerEndpointStore.instance;
+    final previous = store.baseUrl;
+    addTearDown(() async {
+      AppSession.instance.token = null;
+      await store.setBaseUrl(previous);
+    });
+    final client = _RecordingBackupImportClient();
+    Stream<List<int>> source() async* {
+      yield [1, 2];
+      yield [3, 4];
+      await store.setBaseUrl('https://test-backup.invalid');
+    }
+
+    await expectLater(
+      http.runWithClient(
+        () => MobileApi.instance.adminImportBackup(
+          filename: 'база нусхаси.dump',
+          contentLength: 4,
+          openStream: source,
+        ),
+        () => client,
+      ),
+      throwsA(isA<MobileApiException>()
+          .having((e) => e.code, 'code', 'session_scope_changed')),
+    );
+    expect((client.receivedBody ?? []).length, lessThan(4));
+  });
+
+  test('a short or overlong dump cannot supply the declared number of bytes', () async {
+    await TestModeController.instance.setEnabled(false);
+    AppSession.instance.token = 'token';
+    addTearDown(() => AppSession.instance.token = null);
+    for (final chunks in [
+      [[1, 2]],
+      [[1, 2, 3], [4]],
+    ]) {
+      final client = _RecordingBackupImportClient();
+      await expectLater(
+        http.runWithClient(
+          () => MobileApi.instance.adminImportBackup(
+            filename: 'old.dump',
+            contentLength: 3,
+            openStream: () => Stream.fromIterable(chunks),
+          ),
+          () => client,
+        ),
+        throwsA(isA<MobileApiException>()
+            .having((e) => e.code, 'code', 'backup_import_invalid')),
+      );
+      expect((client.receivedBody ?? []).length, lessThan(3));
     }
   });
 
