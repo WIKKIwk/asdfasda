@@ -56,12 +56,14 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/services.dart' show FilteringTextInputFormatter;
 import 'package:image_picker/image_picker.dart';
 
 part 'profile_screen__ProfileScreenState_methods_01.dart';
 part 'profile_screen__ProfileScreenState_methods_02.dart';
 part 'profile_screen_widgets_part_01.dart';
 part 'profile_google.dart';
+part 'profile_credentials.dart';
 part 'profile_screen_widgets_part_02.dart';
 part 'profile_screen_widgets_part_03.dart';
 part 'profile_screen_declarations_part_04.dart';

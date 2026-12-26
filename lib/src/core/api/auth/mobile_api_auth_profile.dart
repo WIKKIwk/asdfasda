@@ -266,6 +266,7 @@ extension MobileApiAuthProfile on MobileApi {
 
   Future<SessionProfile> profile({bool onlyWhenApparatusChanged = false}) async {
     final readScope = currentSessionReadScope();
+    final originalPhone = AppSession.instance.profile?.phone;
     final http.Response response = await _sendAuthorized(
       () => _get(
         Uri.parse('$baseUrl/v1/mobile/profile'),
@@ -281,6 +282,9 @@ extension MobileApiAuthProfile on MobileApi {
     if (readScope != currentSessionReadScope()) {
       throw const MobileApiException(code: 'session_scope_changed', message: '');
     }
+    // A profile read started before credential rotation can arrive after it.
+    final current = AppSession.instance.profile;
+    if (current != null && originalPhone != current.phone) return current;
     if (!onlyWhenApparatusChanged ||
         !setEquals(
           profile.assignedApparatus.toSet(),

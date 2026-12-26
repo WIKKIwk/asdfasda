@@ -142,6 +142,7 @@ part 'admin/mobile_api_factory_locations.dart';
 part 'admin/mobile_api_inventory_movements.dart';
 part 'auth/mobile_api_auth_profile.dart';
 part 'auth/mobile_api_google.dart';
+part 'auth/mobile_api_credentials.dart';
 part 'calculate/mobile_api_calculate.dart';
 part 'chat/mobile_api_chat.dart';
 part 'boyoqchi/mobile_api_boyoqchi.dart';

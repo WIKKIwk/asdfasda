@@ -49,6 +49,15 @@ a new revision and explicit tooling assignment; quantity-only calculations reuse
 the existing revision. This requires a backend with migration
 `0169_combo_catalog` and the combo catalog API.
 
+### Employee credentials
+
+In profile settings open **Telefon va parol**. Confirm the current password
+to change the phone, password, or both. Leave both new password fields empty
+to change only the phone. The app supplies the two-digit role prefix. Include
+it when signing in. Changing credentials keeps the same saved account and
+Google link and signs out other devices. Requires ERP migration
+`0268_personal_login_codes`.
+
 ### Optional Google sign-in on Android and iOS
 
 Phone and code sign-in remains available. Google controls stay hidden without

@@ -50,6 +50,10 @@ extension __ProfileScreenStateAstPart02 on _ProfileScreenState {
                             manual: true,
                           );
                         },
+                        onEditCredentials: () {
+                          Navigator.of(sheetContext).pop();
+                          _editCredentials();
+                        },
                         onSelectServer: () {
                           Navigator.of(sheetContext).pop();
                           _openProfileServerSwitcher();

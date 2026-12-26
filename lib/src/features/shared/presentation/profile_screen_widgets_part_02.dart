@@ -21,6 +21,7 @@ class _ProfileSettingsSheet extends StatelessWidget {
     required this.onToggleBiometric,
     required this.onCheckForUpdate,
     required this.onSelectServer,
+    required this.onEditCredentials,
     required this.onDisconnectSession,
   });
 
@@ -42,6 +43,7 @@ class _ProfileSettingsSheet extends StatelessWidget {
   final ValueChanged<bool> onToggleBiometric;
   final VoidCallback onCheckForUpdate;
   final VoidCallback onSelectServer;
+  final VoidCallback onEditCredentials;
   final VoidCallback onDisconnectSession;
 
   @override
@@ -86,6 +88,20 @@ class _ProfileSettingsSheet extends StatelessWidget {
                 onTap: onSelectServer,
               ),
             ),
+            if (canChangeCredentials()) ...[
+              const SizedBox(height: 16),
+              _ProfileSettingsRowPadding(
+                child: ListTile(
+                  key: const ValueKey('profile-credentials'),
+                  contentPadding: EdgeInsets.zero,
+                  leading: Icon(Icons.key_rounded, color: scheme.primary),
+                  title: Text(l10n.credentialsTitle),
+                  subtitle: Text(AppSession.instance.profile!.phone),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: onEditCredentials,
+                ),
+              ),
+            ],
             if (GoogleIdentity.enabled && !AppSession.instance.isTestModeSession) ...[
               const SizedBox(height: 16),
               _ProfileSettingsRowPadding(
