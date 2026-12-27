@@ -118,6 +118,7 @@ extension AppLocalizationsAstPart02 on AppLocalizations {
       'merge_input_not_accepted' => 'worker.error.merge_input_not_accepted',
       'merge_input_frame_count_mismatch' =>
         'worker.error.merge_input_frame_count_mismatch',
+      'rezka_net_limit_exceeded' => 'worker.error.rezka_net_limit_exceeded',
       'rezka_frame_count_mismatch' => 'worker.error.rezka_frame_count_mismatch',
       'resume_pause_required' ||
       'resume_pause_changed' ||

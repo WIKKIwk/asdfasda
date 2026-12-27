@@ -187,6 +187,8 @@ MobileApiException _adminProductionMapException(
         'Bosmadan, plyonkadan ortgan rulon va chiqindini kiriting',
       'laminatsiya_rubber_too_large' =>
         'Rezina razmeri 1050 mm dan katta bo‘lsa laminatsiya mumkin emas',
+      'rezka_net_limit_exceeded' =>
+        'Jami netto vazn skanerlangan rulonlar netto vaznidan oshadi. Kiritilgan vaznni tekshiring.',
       'rezka_progress_metrics_required' =>
         'Rezka uchun barcha majburiy fieldlarni kiriting',
       'bobina_exceeds_gross' =>

@@ -133,6 +133,32 @@ class AdminRezkaOutputReport {
   }
 }
 
+class AdminRezkaWeightWarning {
+  const AdminRezkaWeightWarning(this.remainingKg, this.nextKg, this.frameCount);
+
+  final double remainingKg;
+  final double nextKg;
+  final int frameCount;
+
+  static AdminRezkaWeightWarning? tryParse(Object? raw) {
+    if (raw is! Map) return null;
+    final remaining = raw['remaining_kg'];
+    final next = raw['next_kg'];
+    final count = raw['frame_count'];
+    if (remaining is! num ||
+        !remaining.isFinite ||
+        remaining < 0 ||
+        next is! num ||
+        !next.isFinite ||
+        next <= remaining ||
+        count is! int ||
+        count < 1) {
+      return null;
+    }
+    return AdminRezkaWeightWarning(remaining.toDouble(), next.toDouble(), count);
+  }
+}
+
 class AdminApparatusQueueActionResult {
   const AdminApparatusQueueActionResult({
     required this.states,
@@ -148,6 +174,7 @@ class AdminApparatusQueueActionResult {
     this.progressBatches = const [],
     this.rezkaOutputReport,
     this.rezkaFrameAlreadySaved = false,
+    this.rezkaWeightWarning,
     this.completionRequest,
     this.printJob,
     this.printJobs = const [],
@@ -169,6 +196,7 @@ class AdminApparatusQueueActionResult {
   final List<AdminProgressBatch> progressBatches;
   final AdminRezkaOutputReport? rezkaOutputReport;
   final bool rezkaFrameAlreadySaved;
+  final AdminRezkaWeightWarning? rezkaWeightWarning;
   final AdminCompletionRequestNotification? completionRequest;
   final UsbRpsPrintRequest? printJob;
   final List<UsbRpsPrintRequest> printJobs;

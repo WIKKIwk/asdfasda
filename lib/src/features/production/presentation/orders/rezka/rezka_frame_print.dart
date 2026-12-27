@@ -724,7 +724,7 @@ extension _RezkaFramePrint on _ProgressQtyDialogState {
         _rezkaPrintedFrameIndexes.add(index);
       });
     } catch (error) {
-      if (_applyRezkaBobinaModeError(error)) rethrow;
+      if (_applyRezkaMeasurementError(error)) rethrow;
       // A timed-out save may have committed. Reconcile before pausing the
       // queue so retry always uses the saved QR rather than creating a new one.
       AdminRezkaOutputReport? latest;
@@ -768,18 +768,17 @@ extension _RezkaFramePrint on _ProgressQtyDialogState {
     }
   }
 
-  bool _applyRezkaBobinaModeError(Object error) {
-    if (!mounted ||
-        error is! MobileApiException ||
-        error.code != 'rezka_bobina_mode_changed') {
+  bool _applyRezkaMeasurementError(Object error) {
+    if (!mounted || error is! MobileApiException) return false;
+    final overLimit = error.code == 'rezka_net_limit_exceeded';
+    final mode = error.diagnostics['include_bobina_in_net'];
+    if (!overLimit && (error.code != 'rezka_bobina_mode_changed' || mode is! bool)) {
       return false;
     }
-    final mode = error.diagnostics['include_bobina_in_net'];
-    if (mode is! bool) return false;
     _updateRezkaPrint(() {
-      _rezkaBobinaMode = mode;
-      // Queued cards captured their input before the change. Keep the
-      // controller values and let the operator confirm them again.
+      if (!overLimit) _rezkaBobinaMode = mode as bool;
+      // Discard queued requests with rejected measurements. Leave unsaved
+      // fields editable and keep the QR of every already committed card.
       for (final request in _rezkaPrintQueue) {
         _rezkaPrintStatus.remove(request.index);
       }
@@ -788,9 +787,11 @@ extension _RezkaFramePrint on _ProgressQtyDialogState {
       _rezkaPrintQueuePaused = false;
     });
     _setCompletionError(
-      context.l10n.productionText(mode
-          ? 'worker.rezka.bobina_mode.total_weight'
-          : 'worker.rezka.bobina_mode.tare_required'),
+      overLimit
+          ? context.l10n.productionErrorMessage(error.code)
+          : context.l10n.productionText(mode == true
+              ? 'worker.rezka.bobina_mode.total_weight'
+              : 'worker.rezka.bobina_mode.tare_required'),
     );
     return true;
   }

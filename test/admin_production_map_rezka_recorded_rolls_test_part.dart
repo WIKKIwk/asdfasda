@@ -1074,7 +1074,12 @@ void _registerRezkaRecordedRollTests() {
           queueState = 'paused';
           return http.Response(
               jsonEncode({
-                'states': {order: queueState}
+                'states': {order: queueState},
+                'rezka_weight_warning': {
+                  'remaining_kg': 20,
+                  'next_kg': 40,
+                  'frame_count': 4,
+                }
               }),
               200);
         }
@@ -1178,6 +1183,14 @@ void _registerRezkaRecordedRollTests() {
       await tester.ensureVisible(lastPrint);
       await tester.tap(lastPrint);
       await tester.pumpAndSettle();
+      final warning = find.byKey(const ValueKey('rezka-weight-warning'));
+      expect(warning, findsOneWidget);
+      expect(find.textContaining('20 kg'), findsOneWidget);
+      expect(find.textContaining('40 kg'), findsOneWidget);
+      expect(tester.widget<AlertDialog>(warning).actions, hasLength(1));
+      await tester.tap(find.text('Tushundim'));
+      await tester.pumpAndSettle();
+      expect(warning, findsNothing);
       expect(finalActions, hasLength(1));
       expect(finalActions.single['action'], 'pause');
       expect(finalActions.single['rezka_output_cycle'], cycle);

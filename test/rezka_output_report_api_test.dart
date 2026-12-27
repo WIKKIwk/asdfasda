@@ -30,6 +30,57 @@ void main() {
     AppSession.instance.token = null;
   });
 
+  test('weight forecast is advisory and only appears on a valid pause', () async {
+    Future<AdminRezkaWeightWarning?> read(String action, Object? warning) async {
+      final result = await http.runWithClient(
+          () => MobileApi.instance.adminApparatusQueueActionResult(
+                apparatus: 'apparatus:default:asset-010',
+                orderId: 'order-1',
+                action: action,
+                rezkaFrames: [frame],
+              ),
+          () => MockClient((_) async => http.Response(
+              jsonEncode({
+                'states': {'order-1': 'paused'},
+                if (warning != null) 'rezka_weight_warning': warning,
+              }),
+              200)));
+      return result.rezkaWeightWarning;
+    }
+
+    const low = {'remaining_kg': 20, 'next_kg': 40, 'frame_count': 4};
+    final warning = await read('pause', low);
+    expect(warning?.remainingKg, 20);
+    expect(warning?.nextKg, 40);
+    expect(warning?.frameCount, 4);
+    expect(await read('pause', null), isNull);
+    expect(await read('pause', {...low, 'next_kg': 20}), isNull);
+    expect(await read('pause', {...low, 'frame_count': 0}), isNull);
+    expect(await read('complete', low), isNull);
+  });
+
+  test('net weight rejection sends no retry or print request', () async {
+    final requests = <http.Request>[];
+    await http.runWithClient(() async {
+      await expectLater(
+        MobileApi.instance.adminApparatusQueueActionResult(
+          apparatus: 'apparatus:default:asset-010',
+          orderId: 'order-1',
+          action: 'roll_complete',
+          rezkaOutputCycle: 'cycle-1',
+          rezkaRecordFrameIndex: 1,
+          rezkaFrames: [frame],
+        ),
+        throwsA(isA<MobileApiException>().having(
+            (e) => e.code, 'code', 'rezka_net_limit_exceeded')),
+      );
+    }, () => MockClient((request) async {
+      requests.add(request);
+      return http.Response('{"error":"rezka_net_limit_exceeded"}', 409);
+    }));
+    expect(requests, hasLength(1));
+  });
+
   test(
       'single roll save carries cycle and slot and restores authoritative fields',
       () async {

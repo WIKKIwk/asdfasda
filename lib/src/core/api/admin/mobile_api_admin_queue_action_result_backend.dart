@@ -306,6 +306,9 @@ extension MobileApiAdminQueueActionResultBackend on MobileApi {
       orderControl: orderControl,
       progressBatch: legacyProgressBatch,
       progressBatches: progressBatches,
+      rezkaWeightWarning: action == 'pause'
+          ? AdminRezkaWeightWarning.tryParse(payload['rezka_weight_warning'])
+          : null,
       rezkaFrameAlreadySaved: payload['rezka_frame_result'] == 'already_saved',
       rezkaOutputReport: payload['session'] is Map
           ? AdminRezkaOutputReport.fromSession(payload['session'] as Map)

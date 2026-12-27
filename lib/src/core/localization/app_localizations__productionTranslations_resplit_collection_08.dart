@@ -163,6 +163,26 @@ const _productionTranslationsPart08 = {
     'ru':
         'Merge не выполнен: в текущем рулоне {active} кадров, а в отсканированном WIP — {scanned}. Отсканируйте WIP с таким же количеством кадров.',
   },
+  'worker.error.rezka_net_limit_exceeded': {
+    'uz': 'Jami netto vazn skanerlangan rulonlar netto vaznidan oshadi. Kiritilgan vaznni tekshiring.',
+    'en': 'Total net output would exceed the net weight of the scanned rolls. Check the weight you entered.',
+    'ru': 'Общий вес нетто превысит вес нетто отсканированных рулонов. Проверьте введённый вес.',
+  },
+  'worker.rezka.weight_warning.title': {
+    'uz': 'Joriy rulon tugayaptimi?',
+    'en': 'Is the current roll running out?',
+    'ru': 'Текущий рулон заканчивается?',
+  },
+  'worker.rezka.weight_warning.body': {
+    'uz': 'Hisobiy qoldiq {remaining} kg. Keyingi {count} ta rulon uchun taxminan {next} kg kerak.\n\nYangi rulon o‘rnatsangiz, uning QR kodini skanerlang.',
+    'en': 'Estimated remaining weight is {remaining} kg. The next {count} rolls may need about {next} kg.\n\nIf you install a new roll, scan its QR code.',
+    'ru': 'Расчётный остаток — {remaining} кг. Для следующей партии из {count} шт. потребуется примерно {next} кг.\n\nПри установке нового рулона отсканируйте его QR-код.',
+  },
+  'worker.rezka.weight_warning.ok': {
+    'uz': 'Tushundim',
+    'en': 'Got it',
+    'ru': 'Понятно',
+  },
   'worker.error.rezka_frame_count_mismatch': {
     'uz':
         'Tugatish yuborilmadi: kiritilgan kadrlar soni Rezka rulonlari soniga mos emas. Oynani yangilang va qayta kiriting',

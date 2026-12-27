@@ -1,6 +1,30 @@
 part of 'admin_production_map_test_screen_test.dart';
 
 void _registerRezkaDeviationWarningTests() {
+  for (final bulk in [false, true]) {
+    testWidgets('Rezka net limit preserves editable ${bulk ? "group" : "card"}',
+        (tester) async {
+      await _withRezkaDeviationDialog(tester, savedFirst: false,
+          run: (fixture) async {
+        fixture.rejectWeight = true;
+        for (var i = 0; i < (bulk ? 4 : 1); i++) {
+          await fixture.fill(i);
+        }
+        if (bulk) {
+          await fixture.confirm();
+        } else {
+          await fixture.print(0);
+        }
+        expect(find.textContaining('Jami netto vazn'), findsOneWidget);
+        expect(fixture.reprints, 0);
+        expect(fixture.frames, isEmpty);
+        expect(fixture.value(0, 'kg'), '20');
+        await fixture.edit(0, 'kg', '18');
+        expect(fixture.value(0, 'kg'), '18');
+      });
+    });
+  }
+
   testWidgets('Rezka combo autofills only empty drafts of the same width',
       (tester) async {
     await _withRezkaDeviationDialog(tester,
@@ -521,6 +545,7 @@ class _RezkaDeviationFixture {
   int? referenceFrameIndex;
   final saves = <Map<String, dynamic>>[];
   final finalActions = <Map<String, dynamic>>[];
+  var rejectWeight = false;
   var reprints = 0;
   var printerSelections = 0;
   Completer<void>? nextReprintBlock;
@@ -693,6 +718,9 @@ Future<void> _withRezkaDeviationDialog(WidgetTester tester,
     }
     final body = jsonDecode(request.body) as Map<String, dynamic>;
     if (request.url.path.endsWith('/queue-action')) {
+      if (fixture.rejectWeight) {
+        return http.Response('{"error":"rezka_net_limit_exceeded"}', 409);
+      }
       final index = body['rezka_record_frame_index'] as int?;
       if (index == null) {
         fixture.finalActions.add(body);

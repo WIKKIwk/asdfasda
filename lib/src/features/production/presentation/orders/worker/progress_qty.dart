@@ -1104,7 +1104,7 @@ class _ProgressQtyDialogState extends State<_ProgressQtyDialog> {
         try {
           await submit(input);
         } catch (error) {
-          if (!_applyRezkaBobinaModeError(error) && mounted) {
+          if (!_applyRezkaMeasurementError(error) && mounted) {
             _setCompletionError(
               context.l10n.productionText('worker.error.sync'),
             );

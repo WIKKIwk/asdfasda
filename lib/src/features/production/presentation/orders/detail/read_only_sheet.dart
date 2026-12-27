@@ -1724,7 +1724,7 @@ class _ReadOnlyOrderDetailSheetState extends State<_ReadOnlyOrderDetailSheet>
     String rollCycleId = '',
     String freezeRequestId = '',
     String preflightHoldId = '',
-    bool surfaceRezkaBobinaConflict = false,
+    bool surfaceRezkaMeasurementError = false,
   }) async {
     final l10n = context.l10n;
     if (freezeWithIssue && !_stageFreezeSupported) {
@@ -1933,15 +1933,47 @@ class _ReadOnlyOrderDetailSheetState extends State<_ReadOnlyOrderDetailSheet>
           }
         }
       }
+      final warning = states?.rezkaWeightWarning;
+      if (warning != null &&
+          mounted &&
+          widget.workerMode &&
+          widget.apparatus?.operation.trim() == 'cut' &&
+          operation == _queueActionOperation &&
+          _detailReadScope == currentSessionReadScope() &&
+          _materialContextIsCurrent(actionOrderId, actionApparatus)) {
+        await showDialog<void>(
+          context: context,
+          builder: (dialogContext) => AlertDialog(
+            key: const ValueKey('rezka-weight-warning'),
+            scrollable: true,
+            title: Text(l10n.productionText('worker.rezka.weight_warning.title')),
+            content: Text(l10n.productionText(
+              'worker.rezka.weight_warning.body',
+              values: {
+                'remaining': formatRawQuantity(warning.remainingKg),
+                'next': formatRawQuantity(warning.nextKg),
+                'count': warning.frameCount,
+              },
+            )),
+            actions: [
+              FilledButton(
+                onPressed: () => Navigator.of(dialogContext).pop(),
+                child: Text(l10n.productionText('worker.rezka.weight_warning.ok')),
+              ),
+            ],
+          ),
+        );
+      }
       return states != null;
     } catch (error) {
       if (!_materialContextIsCurrent(actionOrderId, actionApparatus) ||
           _detailReadScope != currentSessionReadScope()) {
         return false;
       }
-      if (surfaceRezkaBobinaConflict &&
+      if (surfaceRezkaMeasurementError &&
           error is MobileApiException &&
-          error.code == 'rezka_bobina_mode_changed') {
+          const {'rezka_bobina_mode_changed', 'rezka_net_limit_exceeded'}
+              .contains(error.code)) {
         rethrow;
       }
       if (error is TimeoutException && action == 'merge') {
@@ -3401,7 +3433,7 @@ class _ReadOnlyOrderDetailSheetState extends State<_ReadOnlyOrderDetailSheet>
         printTransport: printerOption.transport,
         printer: printerOption.printer,
         printMode: printerOption.printMode,
-        surfaceRezkaBobinaConflict: requiresRezkaOutputs,
+        surfaceRezkaMeasurementError: requiresRezkaOutputs,
         offlinePrinter: printerOption.offlinePrinter,
         bluetoothPrinter: printerOption.bluetoothPrinter,
         workerHandoff: workerHandoff,
