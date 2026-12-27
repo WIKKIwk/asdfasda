@@ -139,6 +139,7 @@ class _WorkerWipHistorySheetState extends State<_WorkerWipHistorySheet> {
   late Future<List<AdminProgressBatch>> _future;
   late final String _historyReadScope;
   bool _reactivationInFlight = false;
+  final _expandedInputs = <String>{};
   bool get _showOutputHistory =>
       widget.assignedApparatusOutputOnly || widget.sourceNode != null;
   bool get _historyScopeCurrent =>
@@ -382,6 +383,96 @@ class _WorkerWipHistorySheetState extends State<_WorkerWipHistorySheet> {
     return null;
   }
 
+  List<Widget> _groupRows(
+    BuildContext context,
+    WipHistoryGroup group,
+    List<AdminProgressBatch> batches,
+    Widget Function(int) row,
+  ) {
+    final inputs = group.inputs.values;
+    final id = inputs.first.id;
+    final expanded = _expandedInputs.contains(id);
+    final merged = inputs.length > 1;
+    final l10n = context.l10n;
+    final net = _WorkerWipHistoryTotals.fromBatches(
+      [for (final i in group.indices) batches[i]],
+    ).net;
+    final input = group.inputUnits;
+    String kg(int units) => formatQuantityWithUnit(
+          units / 1000000,
+          'kg',
+          decimalPlaces: 6,
+          trimTrailingZeros: true,
+        );
+    String label(WipHistoryInput source) =>
+        source.qr.isNotEmpty ? source.qr : source.id;
+    String shortLabel(WipHistoryInput source) {
+      final labelText = label(source);
+      // Legacy IDs end with the action name. Use the unique stamp instead.
+      final value = labelText.startsWith('progress-batch:')
+          ? labelText.split(':')[1]
+          : labelText;
+      return value.length > 12 ? '…${value.substring(value.length - 8)}' : value;
+    }
+
+    final title = 'WIP · ${inputs.map(shortLabel).join(' + ')}';
+    final summary = [
+      if (merged)
+        l10n.productionText('worker.wip.history.inputs',
+            values: {'count': inputs.length}),
+      l10n.productionText('worker.wip.history.outputs',
+          values: {'count': group.indices.length}),
+      if (net.missingCount == 0) kg(net.units),
+      if (input != null && net.missingCount == 0)
+        l10n.productionText('worker.wip.history.difference',
+            values: {'weight': kg(input - net.units)}),
+    ];
+    final scheme = Theme.of(context).colorScheme;
+    return [
+      Card.filled(
+        key: ValueKey('worker-wip-group-$id'),
+        margin: const EdgeInsets.only(bottom: 8),
+        color: expanded ? scheme.secondaryContainer : scheme.surfaceContainerHigh,
+        child: ExpandableSectionHeader(
+          title: [title, if (input != null) kg(input)].join(' · '),
+          subtitle: summary.join('  ·  '),
+          titleStyle: Theme.of(context).textTheme.titleSmall?.copyWith(
+                fontWeight: FontWeight.w800,
+              ),
+          expanded: expanded,
+          onTap: () => setState(() {
+            if (expanded) {
+              _expandedInputs.remove(id);
+            } else {
+              _expandedInputs.add(id);
+            }
+          }),
+        ),
+      ),
+      if (expanded) ...[
+        for (final source in inputs)
+          if (merged ||
+              source.apparatus.isNotEmpty ||
+              label(source) != shortLabel(source))
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+              child: Text(
+                [
+                  if (merged || label(source) != shortLabel(source))
+                    label(source),
+                  if (source.apparatus.isNotEmpty)
+                    canonicalApparatusDisplayLabel(
+                        source.apparatus, widget.apparatusCatalog),
+                  if (merged && source.netUnits != null) kg(source.netUnits!),
+                ].join(' · '),
+                style: Theme.of(context).textTheme.labelLarge,
+              ),
+            ),
+        for (final index in group.indices.reversed) row(index),
+      ],
+    ];
+  }
+
   Future<void> _printLocalWipLabel({
     required UsbRpsPrintRequest? printJob,
     required ProgressPrinterOption printer,
@@ -446,6 +537,12 @@ class _WorkerWipHistorySheetState extends State<_WorkerWipHistorySheet> {
             .where((batch) => _workerWipKind(batch) == WipBatchStatus.processed)
             .length;
 
+        final groups = widget.assignedApparatusOutputOnly
+            ? groupWipHistory(batches)
+            : const <WipHistoryGroup>[];
+        final inputCount = groups.fold<int>(
+            0, (count, group) => count + group.inputs.length);
+
         return WorkerOutputHistory<AdminProgressBatch>(
           key: ObjectKey(_future),
           sheetKey: widget.sourceApparatusId.trim().isNotEmpty
@@ -461,7 +558,17 @@ class _WorkerWipHistorySheetState extends State<_WorkerWipHistorySheet> {
           placeholder: placeholder,
           newestFirst: _showOutputHistory,
           qrFor: widget.workerMode ? (batch) => batch.qrPayload : null,
+          groupedItemsBuilder: inputCount == 0
+              ? null
+              : (row) => [
+                    for (final group in groups)
+                      if (group.inputs.isEmpty)
+                        row(group.indices.single)
+                      else
+                        ..._groupRows(context, group, batches, row),
+                  ],
           summary: _WorkerWipHistorySummary(
+            inputCount: inputCount,
             count: batches.length,
             waitingCount: waitingCount,
             inUseCount: inUseCount,
@@ -592,12 +699,14 @@ List<AdminProgressBatch> _wipBatchesProducedByApparatus(
 class _WorkerWipHistorySummary extends StatelessWidget {
   const _WorkerWipHistorySummary({
     required this.count,
+    required this.inputCount,
     required this.waitingCount,
     required this.inUseCount,
     required this.processedCount,
     this.outputTotals,
   });
   final int count;
+  final int inputCount;
   final int waitingCount;
   final int inUseCount;
   final int processedCount;
@@ -609,8 +718,10 @@ class _WorkerWipHistorySummary extends StatelessWidget {
     return WorkerOutputSummary(
       title: context.l10n.productionText('worker.wip.history.summary',
           values: {'count': count}),
-      description:
-          context.l10n.productionText('worker.wip.history.description'),
+      description: inputCount > 0
+          ? context.l10n.productionText('worker.wip.history.inputs',
+              values: {'count': inputCount})
+          : context.l10n.productionText('worker.wip.history.description'),
       children: [
         if (outputTotals != null) ...[
           const SizedBox(height: 10),

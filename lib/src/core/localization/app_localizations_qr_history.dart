@@ -1,6 +1,24 @@
 part of 'app_localizations.dart';
 
 const _qrHistoryTranslations = {
+  'worker.wip.history.inputs': {
+    'uz': '{count} ta kirim rulon',
+    'en': 'Input rolls · {count}',
+    'ru': 'Входные рулоны · {count}',
+    'ur': 'ان پٹ رول · {count}',
+  },
+  'worker.wip.history.outputs': {
+    'uz': '{count} ta chiqim rulon',
+    'en': 'Output rolls · {count}',
+    'ru': 'Выходные рулоны · {count}',
+    'ur': 'آؤٹ پٹ رول · {count}',
+  },
+  'worker.wip.history.difference': {
+    'uz': 'Farq {weight}',
+    'en': 'Difference {weight}',
+    'ru': 'Разница {weight}',
+    'ur': 'فرق {weight}',
+  },
   'worker.wip.history.total_gross': {
     'uz': 'Jami brutto',
     'en': 'Total gross',

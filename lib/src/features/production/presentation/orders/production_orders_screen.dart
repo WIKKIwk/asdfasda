@@ -114,6 +114,7 @@ import '../../logic/order_sync.dart';
 import '../../logic/order_search.dart';
 import '../../logic/worker/apparatus_tabs.dart';
 import '../../logic/worker/completed_orders.dart';
+import '../../logic/worker/wip_history_groups.dart';
 import '../../data/production_order_metrics.dart';
 import '../../logic/order_calculation.dart';
 import '../../logic/production_map_chain.dart';

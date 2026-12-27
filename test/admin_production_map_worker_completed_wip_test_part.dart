@@ -684,6 +684,10 @@ void _registerWorkerCompletedWipTests() {
       expect(find.text('Jami brutto: 31 kg'), findsOneWidget);
       expect(find.text('Jami netto: 29 kg'), findsOneWidget);
       expect(find.text('Jami metraj: 18 m'), findsOneWidget);
+      expect(find.byKey(const ValueKey('worker-wip-group-paged-input')),
+          findsOneWidget);
+      expect(find.text('7 METR'), findsNothing);
+      expect(find.textContaining('Farq '), findsNothing);
       await tester.tap(find.byKey(const ValueKey('worker-wip-search-qr')));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
@@ -746,6 +750,7 @@ void _registerWorkerCompletedWipTests() {
                         'apparatus': _lamination1Id,
                         'current_apparatus': _lamination1Id,
                         'worker_ref': workerRef,
+                        'parent_batch_id': 'paged-input',
                         'action': 'complete',
                         'status': 'completed',
                         'wip_status': 'waiting',
@@ -767,6 +772,81 @@ void _registerWorkerCompletedWipTests() {
                   200);
             }));
   });
+
+  for (final (station, role) in [
+    (_print8Id, UserRole.aparatchi),
+    (_lamination1Id, UserRole.aparatchi),
+    (_rezkaId, UserRole.aparatchi),
+    (_rezkaId, UserRole.rezkaMaster),
+  ]) {
+    testWidgets('completed WIP groups follow actual inputs and splices on $station for $role',
+        (tester) async {
+      final fixture = _ReactivationFixture(station, viewerRole: role);
+      await http.runWithClient(() async {
+        await fixture.open(tester);
+        await tester.tap(find.ancestor(
+          of: find.textContaining('Reactivation order'),
+          matching: find.byType(InkWell),
+        ).first);
+        await _pumpCompletedWorkFrames(tester);
+        expect(find.text('4 ta WIP yaratilgan'), findsOneWidget);
+        expect(find.text('Jami netto: 40 kg'), findsOneWidget);
+        expect(find.textContaining('3 ta kirim rulon'), findsOneWidget);
+        final group = find.byKey(const ValueKey('worker-wip-group-A'));
+        expect(group, findsOneWidget);
+        expect(find.byKey(const ValueKey('worker-wip-group-progress-batch:1234567890123:cut:complete')),
+            findsOneWidget);
+        expect(find.textContaining('…67890123'), findsOneWidget);
+        expect(find.byKey(const ValueKey('worker-wip-group-B')), findsNothing);
+        expect(find.textContaining('Farq 20 kg'), findsOneWidget);
+        Finder item(int index) => find.byKey(ValueKey('worker-wip-item-$index'));
+        expect(item(2), findsNothing);
+        await tester.ensureVisible(group);
+        await tester.tap(group);
+        await _pumpCompletedWorkFrames(tester);
+        expect(item(2), findsOneWidget);
+        expect(item(3), findsNothing);
+        await tester.ensureVisible(item(2));
+        await tester.tap(item(2));
+        await _pumpCompletedWorkFrames(tester);
+        expect(find.byKey(const ValueKey('worker-wip-history-preview-roll-2')),
+            findsOneWidget);
+        expect(fixture.writes, isEmpty);
+        expect(tester.takeException(), isNull);
+        await tester.pumpWidget(const SizedBox.shrink());
+        await _pumpCompletedWorkFrames(tester);
+      }, () => MockClient((request) async {
+        final response = await fixture.respond(request);
+        if (!request.url.path.endsWith('/wip-batches')) return response;
+        final output = (jsonDecode(response.body)['batches'] as List).single as Map;
+        Map roll(int i, String parent, Map<String, int> weights) => {
+          ...output,
+          'batch_id': 'roll-$i',
+          'qr_payload': '40000000000000000000000$i',
+          'parent_batch_id': parent,
+          'completed_at_unix': 100 + i,
+          'started_at_unix': 90 + i,
+          'finished_goods_kg': 11,
+          'bobina_kg': 1,
+          'payload_json': {
+            'history_input_net_kg': weights,
+            if (i != 3)
+              'source_input_links': [
+                for (final id in weights.keys)
+                  {'input_batch_id': id, 'input_qr_payload': 'QR-$id'},
+              ],
+          },
+        };
+        return http.Response(jsonEncode({'batches': [
+          roll(3, 'progress-batch:1234567890123:cut:complete',
+              {'progress-batch:1234567890123:cut:complete': 10}),
+          roll(2, 'B', {'B': 20}),
+          roll(1, 'B', {'A': 30, 'B': 20}),
+          roll(0, 'A', {'A': 30}),
+        ]}), 200);
+      }));
+    });
+  }
 
   testWidgets('completed history marks missing output measurements',
       (tester) async {

@@ -15,6 +15,7 @@ class WorkerOutputHistory<T> extends StatefulWidget {
     required this.items,
     required this.summary,
     required this.itemBuilder,
+    this.groupedItemsBuilder,
     this.placeholder,
     this.beforeSummary,
     this.newestFirst = false,
@@ -30,6 +31,8 @@ class WorkerOutputHistory<T> extends StatefulWidget {
   final List<T> items;
   final Widget summary;
   final Widget Function(T item, int index) itemBuilder;
+  // QR search always resolves the original item, even in a collapsed group.
+  final List<Widget> Function(Widget Function(int index))? groupedItemsBuilder;
   final Widget? placeholder, beforeSummary;
   final bool newestFirst, compact;
   final String Function(T item)? qrFor;
@@ -83,6 +86,10 @@ class _WorkerOutputHistoryState<T> extends State<WorkerOutputHistory<T>> {
     final maxHeight = MediaQuery.sizeOf(context).height * 0.86;
 
     final compact = widget.compact;
+    Widget row(int index) => Padding(
+          padding: compact ? EdgeInsets.zero : const EdgeInsets.only(bottom: 10),
+          child: widget.itemBuilder(items[index], index),
+        );
     final search = widget.qrFor != null;
     final onSearch =
         !_searchingQr && widget.placeholder == null && items.isNotEmpty
@@ -147,17 +154,13 @@ class _WorkerOutputHistoryState<T> extends State<WorkerOutputHistory<T>> {
                         if (widget.beforeSummary case final header?) header,
                         widget.summary,
                         if (!compact) const SizedBox(height: 12),
-                        for (final index in widget.newestFirst
-                            ? List.generate(
-                                items.length, (i) => items.length - 1 - i)
-                            : List.generate(items.length, (i) => i))
-                          if (_searchIndex == null || index == _searchIndex)
-                            Padding(
-                              padding: compact
-                                  ? EdgeInsets.zero
-                                  : const EdgeInsets.only(bottom: 10),
-                              child: widget.itemBuilder(items[index], index),
-                            ),
+                        if (_searchIndex case final int index) ...[
+                          if (index < items.length) row(index),
+                        ] else if (widget.groupedItemsBuilder case final builder?)
+                          ...builder(row)
+                        else
+                          for (var i = 0; i < items.length; i++)
+                            row(widget.newestFirst ? items.length - 1 - i : i),
                       ],
                     ),
               ),
