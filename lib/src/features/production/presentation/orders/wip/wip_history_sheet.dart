@@ -140,6 +140,10 @@ class _WorkerWipHistorySheetState extends State<_WorkerWipHistorySheet> {
   late final String _historyReadScope;
   bool _reactivationInFlight = false;
   final _expandedInputs = <String>{};
+  final _groupWorkers = <String, String>{};
+  String? _worker;
+  int _workerFilterRevision = 0;
+  String? _openWorkerFilter;
   bool get _showOutputHistory =>
       widget.assignedApparatusOutputOnly || widget.sourceNode != null;
   bool get _historyScopeCurrent =>
@@ -383,19 +387,62 @@ class _WorkerWipHistorySheetState extends State<_WorkerWipHistorySheet> {
     return null;
   }
 
+  Widget _workerFilter(
+    Map<String, String> workers, {
+    String? groupId,
+  }) {
+    final key = 'wip-worker-${groupId ?? 'all'}';
+    final selected = groupId == null ? _worker : _groupWorkers[groupId];
+    final all = context.l10n.reportText('all');
+    return ExpandableFilterChip<String?>(
+      chipKey: ValueKey(key),
+      label: context.l10n.reportText('worker'),
+      emptyLabel: all,
+      icon: Icons.person_outline_rounded,
+      padding: const EdgeInsets.only(bottom: 10),
+      selectedValue: selected,
+      options: [
+        FilterChipOption(key: ValueKey('$key-all'), value: null, label: all),
+        for (final entry in workers.entries)
+          FilterChipOption(
+            key: ValueKey('$key-${entry.key}'),
+            value: entry.key,
+            label: entry.value,
+          ),
+      ],
+      expanded: _openWorkerFilter == key,
+      onToggle: () => setState(() {
+        _openWorkerFilter = _openWorkerFilter == key ? null : key;
+      }),
+      onSelect: (value) => setState(() {
+        _openWorkerFilter = null;
+        if (groupId == null) {
+          _worker = value;
+          _workerFilterRevision++;
+          _groupWorkers.clear();
+        } else if (value == null) {
+          _groupWorkers.remove(groupId);
+        } else {
+          _groupWorkers[groupId] = value;
+        }
+      }),
+    );
+  }
+
   List<Widget> _groupRows(
     BuildContext context,
     WipHistoryGroup group,
-    List<AdminProgressBatch> batches,
+    WipHistoryView view,
     Widget Function(int) row,
   ) {
     final inputs = group.inputs.values;
     final id = inputs.first.id;
     final expanded = _expandedInputs.contains(id);
+    final selected = _worker ?? _groupWorkers[id];
     final merged = inputs.length > 1;
     final l10n = context.l10n;
     final net = _WorkerWipHistoryTotals.fromBatches(
-      [for (final i in group.indices) batches[i]],
+      [for (final i in group.indices) view.batches[i]],
     ).net;
     final input = group.inputUnits;
     String kg(int units) => formatQuantityWithUnit(
@@ -415,13 +462,14 @@ class _WorkerWipHistorySheetState extends State<_WorkerWipHistorySheet> {
 
     final title = 'WIP · ${inputs.map(shortLabel).join(' + ')}';
     final summary = [
+      if (_groupWorkers[id] case final worker?) view.workers[worker]!,
       if (merged)
         l10n.productionText('worker.wip.history.inputs',
             values: {'count': inputs.length}),
       l10n.productionText('worker.wip.history.outputs',
           values: {'count': group.indices.length}),
       if (net.missingCount == 0) kg(net.units),
-      if (input != null && net.missingCount == 0)
+      if (selected == null && input != null && net.missingCount == 0)
         l10n.productionText('worker.wip.history.difference',
             values: {'weight': kg(input - net.units)}),
     ];
@@ -447,8 +495,13 @@ class _WorkerWipHistorySheetState extends State<_WorkerWipHistorySheet> {
           }),
         ),
       ),
-      if (expanded)
+      if (expanded) ...[
+        if (_worker == null && group.workerIds.length > 1)
+          _workerFilter({
+            for (final worker in group.workerIds) worker: view.workers[worker]!,
+          }, groupId: id),
         for (final index in group.indices.reversed) row(index),
+      ],
     ];
   }
 
@@ -492,7 +545,17 @@ class _WorkerWipHistorySheetState extends State<_WorkerWipHistorySheet> {
     return FutureBuilder<List<AdminProgressBatch>>(
       future: _future,
       builder: (context, snapshot) {
-        final batches = snapshot.data ?? const <AdminProgressBatch>[];
+        final all = snapshot.data ?? const <AdminProgressBatch>[];
+        final view = widget.assignedApparatusOutputOnly
+            ? WipHistoryView(
+                all,
+                worker: _worker,
+                groupWorkers: _groupWorkers,
+                unknownWorker: context.l10n.productionText(
+                    'worker.wip.history.unknown_worker'),
+              )
+            : null;
+        final batches = view?.batches ?? all;
         Widget? placeholder;
         if (snapshot.connectionState != ConnectionState.done) {
           placeholder = const Center(child: AppLoadingIndicator());
@@ -516,14 +579,15 @@ class _WorkerWipHistorySheetState extends State<_WorkerWipHistorySheet> {
             .where((batch) => _workerWipKind(batch) == WipBatchStatus.processed)
             .length;
 
-        final groups = widget.assignedApparatusOutputOnly
-            ? groupWipHistory(batches)
-            : const <WipHistoryGroup>[];
+        final groups = view?.groups ?? const <WipHistoryGroup>[];
         final inputCount = groups.fold<int>(
             0, (count, group) => count + group.inputs.length);
 
         return WorkerOutputHistory<AdminProgressBatch>(
-          key: ObjectKey(_future),
+          key: ValueKey((_future, _workerFilterRevision)),
+          beforeSummary: view != null && view.workers.length > 1
+              ? _workerFilter(view.workers)
+              : null,
           sheetKey: widget.sourceApparatusId.trim().isNotEmpty
               ? const ValueKey('apparatus-wip-history-sheet')
               : null,
@@ -537,14 +601,14 @@ class _WorkerWipHistorySheetState extends State<_WorkerWipHistorySheet> {
           placeholder: placeholder,
           newestFirst: _showOutputHistory,
           qrFor: widget.workerMode ? (batch) => batch.qrPayload : null,
-          groupedItemsBuilder: inputCount == 0
+          groupedItemsBuilder: view == null || inputCount == 0
               ? null
               : (row) => [
                     for (final group in groups)
                       if (group.inputs.isEmpty)
                         row(group.indices.single)
                       else
-                        ..._groupRows(context, group, batches, row),
+                        ..._groupRows(context, group, view, row),
                   ],
           summary: _WorkerWipHistorySummary(
             inputCount: inputCount,
@@ -556,14 +620,17 @@ class _WorkerWipHistorySheetState extends State<_WorkerWipHistorySheet> {
                 ? _WorkerWipHistoryTotals.fromBatches(batches)
                 : null,
           ),
-          itemBuilder: (batch, index) => _WorkerWipHistoryCard(
-            key: ValueKey('worker-wip-item-$index'),
-            batch: batch,
-            index: index,
-            apparatusCatalog: widget.apparatusCatalog,
-            onTap: () => unawaited(_showWipDetails(batch)),
-            onLongPress: () => unawaited(_showWipActions(batch)),
-          ),
+          itemBuilder: (batch, index) {
+            final original = view?.originalIndices[index] ?? index;
+            return _WorkerWipHistoryCard(
+              key: ValueKey('worker-wip-item-$original'),
+              batch: batch,
+              index: original,
+              apparatusCatalog: widget.apparatusCatalog,
+              onTap: () => unawaited(_showWipDetails(batch)),
+              onLongPress: () => unawaited(_showWipActions(batch)),
+            );
+          },
         );
       },
     );

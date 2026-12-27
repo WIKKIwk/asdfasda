@@ -5,11 +5,13 @@ import 'package:accord_mobile_v2/src/features/shared/models/app_models.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 AdminProgressBatch output(String id, List<String> inputs,
-    {String parent = '', bool returned = false}) {
+    {String parent = '', bool returned = false, String worker = ''}) {
   return AdminProgressBatch.fromJson({
     'batch_id': id,
     'session_id': 'same-run',
     'order_id': 'one-order',
+    'worker_ref': worker,
+    'worker_display_name': 'Umar',
     'apparatus': 'apparatus:default:asset-010',
     'parent_batch_id': parent,
     'payload_json': {
@@ -23,6 +25,26 @@ AdminProgressBatch output(String id, List<String> inputs,
 }
 
 void main() {
+  test('worker IDs distinguish names and filtering preserves the splice', () {
+    final all = [
+      output('a', ['A'], worker: '1'),
+      output('bridge', ['A', 'B'], worker: '2'),
+      output('legacy', [], worker: '1'),
+      output('b', ['B'], worker: '1'),
+      output('other', ['C'], worker: '2'),
+    ];
+    final view = WipHistoryView(all,
+        worker: '1', groupWorkers: const {}, unknownWorker: 'Unknown');
+    expect(view.workers, {'1': 'Umar (1)', '2': 'Umar (2)'});
+    expect(view.originalIndices, [0, 2, 3]);
+    expect(view.batches.map((b) => b.batchId), ['a', 'legacy', 'b']);
+    expect(view.groups.first.inputs.keys, ['A', 'B']);
+    expect(view.groups.first.indices, [0, 2]);
+    expect(view.groups.last.indices, [1]);
+    expect(view.groups.last.inputs, isEmpty);
+  });
+
+
   test('current WIP location resolves the apparatus and preserves the suffix', () {
     const id = 'apparatus:default:asset-014';
     const catalog = [AdminApparatus(id: id, name: 'Rezka 5')];

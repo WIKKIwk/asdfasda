@@ -790,6 +790,7 @@ void _registerWorkerCompletedWipTests() {
         ).first);
         await _pumpCompletedWorkFrames(tester);
         expect(find.text('4 ta WIP yaratilgan'), findsOneWidget);
+        expect(find.byKey(const ValueKey('wip-worker-all')), findsNothing);
         expect(find.text('Jami netto: 40 kg'), findsOneWidget);
         expect(find.textContaining('3 ta kirim rulon'), findsOneWidget);
         final group = find.byKey(const ValueKey('worker-wip-group-A'));
@@ -867,6 +868,103 @@ void _registerWorkerCompletedWipTests() {
       }));
     });
   }
+
+  testWidgets('completed WIP worker filters scope groups, totals and QR search',
+      (tester) async {
+    final platform = MobileScannerPlatform.instance;
+    MobileScannerPlatform.instance = _WorkerWipQrScannerPlatform();
+    addTearDown(() => MobileScannerPlatform.instance = platform);
+    var reads = 0;
+    await http.runWithClient(() async {
+      await openCompletedTab(tester);
+      await tester.tap(find.byKey(const ValueKey((
+        'worker-completed-order', orderId, _lamination1Id,
+      ))));
+      await _pumpCompletedWorkFrames(tester);
+
+      Finder key(String text) => find.byKey(ValueKey(text));
+      Future<void> tap(String text) async {
+        await tester.ensureVisible(key(text));
+        await tester.tap(key(text));
+        await _pumpCompletedWorkFrames(tester);
+      }
+
+      const top = 'wip-worker-all';
+      const local = 'wip-worker-A';
+      expect(key(top), findsOneWidget);
+      expect(find.text('4 ta WIP yaratilgan'), findsOneWidget);
+      await tap('worker-wip-group-C');
+      expect(key('wip-worker-C'), findsNothing);
+      await tap('worker-wip-group-C');
+      await tap('worker-wip-group-A');
+      await tap(local);
+      expect(find.text('Umar'), findsWidgets);
+      await tap('$local-u');
+      expect(key('worker-wip-item-3'), findsOneWidget);
+      expect(key('worker-wip-item-1'), findsNothing);
+      await tap('worker-wip-group-A');
+      await tester.ensureVisible(key(top));
+      await _pumpCompletedWorkFrames(tester);
+      expect(find.text('3 ta WIP yaratilgan'), findsOneWidget);
+      expect(find.text('Jami netto: 30 kg'), findsOneWidget);
+      expect(key('worker-wip-group-C'), findsOneWidget);
+      expect(find.textContaining('Farq 20 kg'), findsNothing);
+      await tap(top);
+      await tap('$top-l');
+      expect(find.text('1 ta WIP yaratilgan'), findsOneWidget);
+      expect(find.text('Jami brutto: 11 kg'), findsOneWidget);
+      expect(find.text('Jami netto: 10 kg'), findsOneWidget);
+      expect(find.text('Jami metraj: 101 m'), findsOneWidget);
+      expect(key('worker-wip-group-C'), findsNothing);
+      await tap('worker-wip-group-A');
+      expect(key('worker-wip-item-1'), findsOneWidget);
+      expect(find.textContaining('Farq '), findsNothing);
+      await tap('worker-wip-search-qr');
+      tester.widget<MobileScanner>(find.byType(MobileScanner)).onDetect!(
+        const BarcodeCapture(barcodes: [
+          Barcode(rawValue: '400000000000000000000002', format: BarcodeFormat.qrCode),
+        ]),
+      );
+      await _pumpCompletedWorkFrames(tester);
+      expect(find.text(l10n.productionText('worker.wip.history.qr_not_found')),
+          findsOneWidget);
+      await tap(top);
+      await tap('$top-all');
+      expect(find.text('4 ta WIP yaratilgan'), findsOneWidget);
+      expect(find.textContaining('Farq 20 kg'), findsOneWidget);
+      expect(reads, 1);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await _pumpCompletedWorkFrames(tester);
+    }, () => MockClient((request) async {
+      expect(request.url.path.endsWith('/wip-batches'), isTrue);
+      reads++;
+      return http.Response(jsonEncode({
+        'batches': [
+          for (var i = 0; i < 4; i++)
+            {
+              'batch_id': 'out-$i',
+              'order_id': orderId,
+              'apparatus': _lamination1Id,
+              'worker_ref': i == 1 ? 'l' : 'u',
+              'worker_display_name': i == 1 ? 'Lutfulla' : 'Umar',
+              'parent_batch_id': i == 0 ? 'C' : 'A',
+              'action': 'complete',
+              'status': 'completed',
+              'wip_status': 'waiting',
+              'completed_at_unix': 100 + i,
+              'produced_qty': 100 + i,
+              'uom': 'm',
+              'finished_goods_kg': 11,
+              'bobina_kg': 1,
+              'qr_payload': '40000000000000000000000$i',
+              'payload_json': {
+                'history_input_net_kg': {'A': 50, 'C': 10},
+              },
+            },
+        ],
+      }), 200);
+    }));
+  });
 
   testWidgets('completed history marks missing output measurements',
       (tester) async {

@@ -10,6 +10,7 @@ class WipHistoryInput {
 class WipHistoryGroup {
   final inputs = <String, WipHistoryInput>{};
   final indices = <int>[];
+  final workerIds = <String>{};
 
   int? get inputUnits {
     var total = 0;
@@ -20,6 +21,66 @@ class WipHistoryGroup {
     }
     return total;
   }
+}
+
+/// Build the splice groups before filtering. A different worker may have
+/// recorded the only output linking two input rolls.
+class WipHistoryView {
+  WipHistoryView(
+    List<AdminProgressBatch> all, {
+    required String? worker,
+    required Map<String, String> groupWorkers,
+    required String unknownWorker,
+  }) {
+    final ids = <String>[];
+    for (final batch in all) {
+      final name = batch.workerDisplayName.trim().isNotEmpty
+          ? batch.workerDisplayName.trim()
+          : batch.executorName.trim();
+      final ref = batch.workerRef.trim();
+      final id = ref.isEmpty ? 'name:$name' : ref;
+      ids.add(id);
+      if (name.isNotEmpty) workers[id] = name;
+      workers.putIfAbsent(id, () => unknownWorker);
+    }
+
+    final counts = <String, int>{};
+    for (final name in workers.values) {
+      counts[name] = (counts[name] ?? 0) + 1;
+    }
+    final numbers = <String, int>{};
+    workers.updateAll((id, name) {
+      if (counts[name] == 1) return name;
+      final number = numbers.update(name, (n) => n + 1, ifAbsent: () => 1);
+      return '$name ($number)';
+    });
+
+    final visible = List<WipHistoryGroup?>.filled(all.length, null);
+    for (final group in groupWipHistory(all)) {
+      final selected = worker ?? groupWorkers[group.inputs.keys.firstOrNull];
+      for (final index in group.indices) {
+        final id = ids[index];
+        group.workerIds.add(id);
+        if (selected == null || selected == id) visible[index] = group;
+      }
+      group.indices.clear();
+    }
+
+    // The QR search uses positions in the visible list. Roll numbers keep
+    // their original positions even after a worker is selected.
+    for (final (index, group) in visible.indexed) {
+      if (group == null) continue;
+      group.indices.add(batches.length);
+      originalIndices.add(index);
+      batches.add(all[index]);
+    }
+    groups.addAll(visible.reversed.whereType<WipHistoryGroup>().toSet());
+  }
+
+  final workers = <String, String>{};
+  final batches = <AdminProgressBatch>[];
+  final groups = <WipHistoryGroup>[];
+  final originalIndices = <int>[];
 }
 
 List<WipHistoryInput> _inputs(AdminProgressBatch batch) {

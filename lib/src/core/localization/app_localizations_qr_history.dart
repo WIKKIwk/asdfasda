@@ -1,6 +1,12 @@
 part of 'app_localizations.dart';
 
 const _qrHistoryTranslations = {
+  'worker.wip.history.unknown_worker': {
+    'uz': 'Noma’lum ishchi',
+    'en': 'Unknown worker',
+    'ru': 'Неизвестный работник',
+    'ur': 'نامعلوم کارکن',
+  },
   'worker.wip.history.inputs': {
     'uz': '{count} ta kirim rulon',
     'en': 'Input rolls · {count}',
