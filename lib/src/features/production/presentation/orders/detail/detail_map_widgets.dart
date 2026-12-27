@@ -153,6 +153,37 @@ class _OrderMapProgressCardState extends State<_OrderMapProgressCard> {
     }
   }
 
+  Future<List<AdminProgressBatch>> _mapBatches(
+      ProductionMapDefinition definition) async {
+    const limit = 500;
+    final api = MobileApi.instance;
+    final scope = currentSessionReadScope();
+    final first = await api.adminWipBatches(
+        status: 'all', orderId: definition.id, limit: limit);
+    if (first.length < limit) return first;
+
+    // Only producer history supports cursors. A full order page may have
+    // omitted every roll from an earlier machine.
+    if (scope != currentSessionReadScope()) {
+      throw const MobileApiException(code: 'session_scope_changed', message: '');
+    }
+    final ids = definition.nodes
+        .where((n) => n.kind == 'apparatus')
+        .map(_orderMapNodeStationId)
+        .where((id) => id.isNotEmpty)
+        .toSet();
+    final histories = await Future.wait(ids.map((id) async {
+      final rows = await api.adminWipBatches(
+          status: 'all',
+          orderId: definition.id,
+          producerApparatus: id,
+          limit: limit);
+      return _wipBatchesProducedByApparatus(rows,
+          orderId: definition.id, apparatusId: id);
+    }));
+    return histories.expand((rows) => rows).toList(growable: false);
+  }
+
   Future<void> _load() async {
     if (!expanded) return;
     if (_loading) {
@@ -172,8 +203,7 @@ class _OrderMapProgressCardState extends State<_OrderMapProgressCard> {
       final results = await Future.wait<Object>([
         training
             ? Future.value(const <AdminProgressBatch>[])
-            : MobileApi.instance
-                .adminWipBatches(status: 'all', orderId: orderId, limit: 1000),
+            : _mapBatches(requestedOrder.map),
         training
             ? Future.value(const <AdminOpeningWipRecord>[])
             : MobileApi.instance.adminOpeningWipRecords(
@@ -225,26 +255,114 @@ class _OrderMapProgressCardState extends State<_OrderMapProgressCard> {
     super.dispose();
   }
 
-  FactoryMapStatus _displayStatus(ProductionMapNode node) =>
-      productionMapStageDisplayStatus(
-        map: map,
+  Widget _stageTile(List<ProductionMapNode> path, int index,
+      Map<String, String> states) {
+    final stage = path[index];
+    final facts = _facts[stage.id];
+    final machines = productionMapWorkedApparatuses(
+      map: map,
+      node: stage,
+      stageStates: states,
+      producedByApparatus: facts?.producedByApparatus ?? const {},
+      controls: queueActionControlsByApparatus,
+    );
+
+    Widget tile(ProductionMapNode node, ProductionMapStageWipFacts? counts,
+        {bool group = false, bool child = false}) {
+      final station = _orderMapNodeStationId(node);
+      final machine = node.kind == 'apparatus';
+      final interactive = machine && !group && station.isNotEmpty;
+      final control = queueActionControlsByApparatus[station]?[orderId];
+      final completedHere =
+          interactive && _apparatusStageCompleted(node.id, states, control);
+      final status = completedHere
+          ? ApparatusQueueOrderState.completed
+          : _orderMapNodeStatus(
+              node,
+              orderId: orderId,
+              currentStation: currentStation,
+              queueStates: queueStates,
+              queueStatesByApparatus: queueStatesByApparatus,
+              stageStates: states,
+            );
+      final display = machine
+          ? productionMapStageDisplayStatus(
+              map: map,
+              node: node,
+              queueState: status,
+              control: control,
+              orderControl: orderControlState,
+              wip: counts ?? const ProductionMapStageWipFacts(),
+            )
+          : null;
+      return _SequenceStepTile(
         node: node,
-        queueState: _orderMapNodeStatus(node,
-            orderId: orderId,
-            currentStation: currentStation,
-            queueStates: queueStates,
-            queueStatesByApparatus: queueStatesByApparatus,
-            stageStates: stageStates),
-        control: queueActionControlsByApparatus[_orderMapNodeStationId(node)]
-            ?[orderId],
-        orderControl: orderControlState,
-        wip: _facts[node.id] ?? const ProductionMapStageWipFacts(),
+        group: group,
+        childMachine: child,
+        wipFacts: counts,
+        displayStatus: display,
+        printPreflightPassed: orderPrintPreflightPassed(
+          orderId: orderId,
+          apparatusId: node.apparatusId,
+          stageNodeId: node.id,
+          queueStates: {
+            ...queueStatesByApparatus,
+            if (currentStation.isNotEmpty) currentStation: queueStates,
+          },
+          controls: queueActionControlsByApparatus,
+        ),
+        operation: _canonicalNodeOperation(node, apparatusCatalog),
+        index: index,
+        isLast: index == path.length - 1,
+        status: status,
+        current: !group &&
+            (display == FactoryMapStatus.inProgress ||
+                productionMapNodeIsCurrentOccurrence(
+                  node: node,
+                  currentStation: currentStation,
+                  currentStageNodeId: currentStageNodeId,
+                )),
+        isDone: machine
+            ? display == FactoryMapStatus.completed
+            : _orderMapStepIsDone(
+                steps: path,
+                index: index,
+                orderId: orderId,
+                currentStation: currentStation,
+                queueStates: queueStates,
+                queueStatesByApparatus: queueStatesByApparatus,
+                stageStates: states,
+              ),
+        onTap: interactive ? () => onTapApparatus(node) : null,
+        onLongPress: interactive && _canViewParticipants
+            ? () => _showParticipants(node)
+            : null,
       );
+    }
+
+    if (machines.length == 1) return tile(machines.single, facts);
+    // Input counts and the overall total belong to the operation only.
+    return Column(
+      children: [
+        tile(stage, facts, group: true),
+        for (final machine in machines)
+          tile(
+            machine,
+            ProductionMapStageWipFacts(
+              produced: facts?.producedByApparatus[machine.apparatusId.trim()] ?? 0,
+            ),
+            child: true,
+          ),
+      ],
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
+    final path = steps;
+    final states = stageStates;
     final mapContent = AnimatedSize(
       duration: const Duration(milliseconds: 220),
       curve: Curves.easeOutCubic,
@@ -297,71 +415,8 @@ class _OrderMapProgressCardState extends State<_OrderMapProgressCard> {
                               ],
                             ),
                           ),
-                        for (var index = 0; index < steps.length; index++) ...[
-                          _SequenceStepTile(
-                            node: steps[index],
-                            wipFacts: _facts[steps[index].id],
-                            displayStatus: steps[index].kind == 'apparatus'
-                                ? _displayStatus(steps[index])
-                                : null,
-                            printPreflightPassed: orderPrintPreflightPassed(
-                              orderId: orderId,
-                              apparatusId: steps[index].apparatusId,
-                              stageNodeId: steps[index].id,
-                              queueStates: {
-                                ...queueStatesByApparatus,
-                                if (currentStation.isNotEmpty)
-                                  currentStation: queueStates,
-                              },
-                              controls: queueActionControlsByApparatus,
-                            ),
-                            operation: _canonicalNodeOperation(
-                              steps[index],
-                              apparatusCatalog,
-                            ),
-                            index: index,
-                            isLast: index == steps.length - 1,
-                            status: _orderMapNodeStatus(
-                              steps[index],
-                              orderId: orderId,
-                              currentStation: currentStation,
-                              queueStates: queueStates,
-                              queueStatesByApparatus: queueStatesByApparatus,
-                              stageStates: stageStates,
-                            ),
-                            current: _displayStatus(steps[index]) ==
-                                    FactoryMapStatus.inProgress ||
-                                productionMapNodeIsCurrentOccurrence(
-                                  node: steps[index],
-                                  currentStation: currentStation,
-                                  currentStageNodeId: currentStageNodeId,
-                                ),
-                            isDone: steps[index].kind == 'apparatus'
-                                ? _displayStatus(steps[index]) ==
-                                    FactoryMapStatus.completed
-                                : _orderMapStepIsDone(
-                                    steps: steps,
-                                    index: index,
-                                    orderId: orderId,
-                                    currentStation: currentStation,
-                                    queueStates: queueStates,
-                                    queueStatesByApparatus:
-                                        queueStatesByApparatus,
-                                    stageStates: stageStates,
-                                  ),
-                            onTap: steps[index].kind == 'apparatus' &&
-                                    _orderMapNodeStationId(steps[index])
-                                        .isNotEmpty
-                                ? () => onTapApparatus(steps[index])
-                                : null,
-                            onLongPress: _canViewParticipants &&
-                                    steps[index].kind == 'apparatus' &&
-                                    _orderMapNodeStationId(steps[index])
-                                        .isNotEmpty
-                                ? () => _showParticipants(steps[index])
-                                : null,
-                          ),
-                        ],
+                        for (var index = 0; index < path.length; index++)
+                          _stageTile(path, index, states),
                       ],
                     ],
                   ),
@@ -387,12 +442,12 @@ class _OrderMapProgressCardState extends State<_OrderMapProgressCard> {
                 ? '\u00a0'
                 : _orderMapProgressSummary(
                     l10n: context.l10n,
-                    steps: steps,
+                    steps: path,
                     orderId: orderId,
                     currentStation: currentStation,
                     queueStates: queueStates,
                     queueStatesByApparatus: queueStatesByApparatus,
-                    stageStates: stageStates,
+                    stageStates: states,
                   ),
             subtitleStyle: theme.textTheme.bodySmall?.copyWith(
               color: scheme.onSurfaceVariant,

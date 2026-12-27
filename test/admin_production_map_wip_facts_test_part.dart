@@ -9,7 +9,13 @@ void _registerAdminMapWipFactsTests() {
     'refresh',
     'empty',
     'active_alternative',
-    'active_alternative_pending_stage'
+    'active_alternative_pending_stage',
+    'producer_first',
+    'producer_second',
+    'producer_idle',
+    'producer_both',
+    'producer_completed',
+    'producer_paged',
   ]) {
     testWidgets('admin order bottom sheet map uses WIP facts: $scenario',
         (tester) async {
@@ -18,7 +24,15 @@ void _registerAdminMapWipFactsTests() {
       addTearDown(SequenceApparatusStore.instance.clearCache);
       const orderId = 'zakaz-map-wip-facts';
       const cut5 = 'apparatus:default:asset-014';
-      final alternative = scenario.startsWith('active_alternative');
+      final producerCase = scenario.startsWith('producer_');
+      final split = scenario == 'producer_both';
+      final firstOnly = scenario == 'producer_first';
+      final idle = scenario == 'producer_idle';
+      bool fromFirst(int i) => firstOnly || (split && i < 10);
+      final paged = scenario == 'producer_paged';
+      final closed = scenario == 'producer_completed';
+      final alternative = producerCase || scenario.startsWith('active_alternative');
+      final cutState = closed ? 'completed' : 'pending';
       final missingState = scenario == 'missing' || scenario == 'empty';
       final outputConsumer = alternative ? cut5 : _rezkaId;
       final saved = await MobileApi.instance.adminSaveProductionMap(
@@ -47,6 +61,7 @@ void _registerAdminMapWipFactsTests() {
                 kind: 'apparatus',
                 title: 'Rezka',
                 apparatusId: _rezkaId,
+                alternativeGroupLabel: alternative ? 'Kesish' : '',
                 alternativeGroupId: alternative ? 'cut-group' : ''),
             if (alternative)
               const ProductionMapNode(
@@ -54,6 +69,7 @@ void _registerAdminMapWipFactsTests() {
                   kind: 'apparatus',
                   title: 'Rezka 5',
                   apparatusId: cut5,
+                  alternativeGroupLabel: 'Kesish',
                   alternativeGroupId: 'cut-group'),
             const ProductionMapNode(id: 'end', kind: 'end', title: 'Yakun'),
           ],
@@ -79,15 +95,16 @@ void _registerAdminMapWipFactsTests() {
             _lamination1Id: {
               orderId: scenario == 'completed' ? 'completed' : 'pending',
             },
-          _rezkaId: {orderId: 'pending'},
-          if (alternative) cut5: {orderId: 'in_progress'},
+          _rezkaId: {orderId: cutState},
+          if (alternative) cut5: {orderId: producerCase ? cutState : 'in_progress'},
         },
         stageStates: {
           orderId: {
             'print': 'completed',
             if (!missingState)
               'lam': scenario == 'completed' ? 'completed' : 'pending',
-            'cut': 'pending',
+            'cut': cutState,
+            if (producerCase) 'cut5': cutState,
             if (scenario == 'active_alternative') 'cut5': 'in_progress',
           },
         },
@@ -141,7 +158,42 @@ void _registerAdminMapWipFactsTests() {
             .byKey(const ValueKey('production-map-apparatus-$_lamination1Id'));
         final cut = find.byKey(ValueKey(
             'production-map-apparatus-${alternative ? cut5 : _rezkaId}'));
-        if (scenario == 'empty') {
+        if (producerCase) {
+          final first = find.byKey(const ValueKey('production-map-apparatus-$_rezkaId'));
+          expect(cut, idle || firstOnly ? findsNothing : findsOneWidget);
+          expect(first, split || firstOnly ? findsOneWidget : findsNothing);
+          expect(find.text('Kesish'), split || idle ? findsOneWidget : findsNothing);
+          expect(find.textContaining('/ 6 bosqich'), findsOneWidget);
+          expect(find.text('Kirish WIP: 6 kutmoqda · 1 ishlatilmoqda · 1 ishlatilgan'),
+              findsOneWidget);
+          if (split) expect(find.text('Chiqarilgan WIP: 30 ta'), findsOneWidget);
+          Future<void> checkMachine(Finder row, String id, int count) async {
+            expect(find.descendant(of: row,
+                matching: find.text('Chiqarilgan WIP: $count ta')), findsOneWidget);
+            await Scrollable.ensureVisible(tester.element(row), alignment: 0.5);
+            await tester.pumpAndSettle();
+            await tester.tap(row);
+            await tester.pumpAndSettle();
+            expect(find.text('$count ta WIP yaratilgan'), findsOneWidget);
+            expect(requests.lastWhere((r) => r.url.path.endsWith('/wip-batches'))
+                .url.queryParameters['producer_apparatus'], id);
+            Navigator.of(tester.element(find.byKey(
+                const ValueKey('apparatus-wip-history-sheet')))).pop();
+            await tester.pumpAndSettle();
+          }
+          if (!idle && !firstOnly) await checkMachine(cut, cut5, split ? 20 : 30);
+          if (firstOnly || split) await checkMachine(first, _rezkaId, split ? 10 : 30);
+          if (split) {
+            await Scrollable.ensureVisible(tester.element(cut), alignment: 0.5);
+            await tester.pumpAndSettle();
+            await tester.longPress(cut);
+            await tester.pumpAndSettle();
+            expect(requests.lastWhere((r) => r.url.path.endsWith('/stage-participants'))
+                .url.queryParameters, {
+              'order_id': orderId, 'apparatus': cut5, 'stage_node_id': 'cut5',
+            });
+          }
+        } else if (scenario == 'empty') {
           expect(
               find.descendant(
                   of: lam, matching: find.text('Holat tasdiqlanmagan')),
@@ -169,6 +221,8 @@ void _registerAdminMapWipFactsTests() {
               findsOneWidget);
           expect(find.text('Navbat kutmoqda'), findsNothing);
           if (alternative) {
+            expect(find.descendant(of: cut, matching: find.text('Chiqarilgan WIP: 0 ta')),
+                findsOneWidget);
             expect(find.descendant(of: cut, matching: find.text('Ishlayapti')),
                 findsOneWidget);
             expect(find.descendant(of: cut, matching: find.text('Rezka 5')),
@@ -219,9 +273,30 @@ void _registerAdminMapWipFactsTests() {
                   if (++wipLoads == 1 && scenario == 'retry') {
                     return http.Response('{}', 503);
                   }
+                  final producer = request.url.queryParameters['producer_apparatus'];
+                  final truncated = paged && producer == null;
+                  final older = request.url.queryParameters.containsKey('before_batch_id');
                   return http.Response(
                       jsonEncode({
+                        if (paged && producer == cut5 && !older)
+                          'next_before_batch_id': 'cut-15',
                         'batches': [
+                          if (producerCase && !idle && !truncated)
+                            for (var i = 0; i < 30; i++)
+                              if (!paged || (older ? i < 15 : i >= 15))
+                                {
+                                  'batch_id': 'cut-$i',
+                                  'order_id': orderId,
+                                  'apparatus': fromFirst(i) ? _rezkaId : cut5,
+                                  'wip_status': 'waiting',
+                                  'action': 'detach_roll',
+                                  'produced_qty': 10,
+                                  'uom': 'm',
+                                  'qr_payload': 'CUT-$i',
+                                  'payload_json': {
+                                    'stage_node_id': fromFirst(i) ? 'cut' : 'cut5'
+                                  },
+                                },
                           if (scenario == 'completed')
                             for (final stage in ['other', 'void'])
                               {
@@ -235,7 +310,7 @@ void _registerAdminMapWipFactsTests() {
                                   'stage_node_id': stage == 'void' ? 'lam' : stage,
                                 },
                               },
-                          for (var i = 0; i < rollCount; i++)
+                          for (var i = 0; i < (truncated ? 500 : rollCount); i++)
                             {
                               'batch_id': 'roll-$i',
                               'order_id': orderId,
@@ -261,6 +336,9 @@ void _registerAdminMapWipFactsTests() {
                         ]
                       }),
                       200);
+                }
+                if (request.url.path.endsWith('/stage-participants')) {
+                  return http.Response('{"participants":[]}', 200);
                 }
                 if (request.url.path.endsWith('/opening-wip')) {
                   return http.Response('{"records":[]}', 200);

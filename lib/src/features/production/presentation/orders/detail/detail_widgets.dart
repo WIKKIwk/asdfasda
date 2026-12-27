@@ -1451,6 +1451,8 @@ class _SequenceStepTile extends StatelessWidget {
     this.printPreflightPassed = false,
     this.displayStatus,
     this.wipFacts,
+    this.group = false,
+    this.childMachine = false,
     this.onTap,
     this.onLongPress,
   });
@@ -1464,6 +1466,8 @@ class _SequenceStepTile extends StatelessWidget {
   final bool printPreflightPassed;
   final FactoryMapStatus? displayStatus;
   final ProductionMapStageWipFacts? wipFacts;
+  final bool group;
+  final bool childMachine;
   bool get _colourMatched =>
       status == ApparatusQueueOrderState.printPreflight && printPreflightPassed;
   final VoidCallback? onTap;
@@ -1479,6 +1483,12 @@ class _SequenceStepTile extends StatelessWidget {
       fontWeight: FontWeight.w800,
     );
     final icon = _nodeIcon(node);
+    final title = group
+        ? (node.alternativeGroupLabel.trim().isEmpty
+            ? _kindLabel(context, node)
+            : node.alternativeGroupLabel.trim())
+        : node.title.trim();
+    final keyId = group ? 'group-${node.alternativeGroupId}' : node.id;
     final content = Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -1523,12 +1533,12 @@ class _SequenceStepTile extends StatelessWidget {
                     ),
                   ),
                 Text(
-                  node.title.trim().isEmpty
+                  title.isEmpty
                       ? context.l10n.productionText(
                           'worker.detail.step',
                           values: {'step': index + 1},
                         )
-                      : node.title.trim(),
+                      : title,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: theme.textTheme.titleSmall?.copyWith(
@@ -1539,13 +1549,14 @@ class _SequenceStepTile extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 3),
-                Text(
-                  _kindLabel(context, node),
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: scheme.onSurfaceVariant,
-                    fontWeight: FontWeight.w600,
+                if (!group && !childMachine)
+                  Text(
+                    _kindLabel(context, node),
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
-                ),
                 if ((status != null || displayStatus != null) &&
                     node.kind == 'apparatus')
                   Padding(
@@ -1560,11 +1571,12 @@ class _SequenceStepTile extends StatelessWidget {
                     ),
                   ),
                 if (wipFacts case final facts?) ...[
-                  if (facts.produced > 0)
+                  if (facts.produced > 0 ||
+                      (!group && node.alternativeGroupId.isNotEmpty))
                     Text(
                         context.l10n.adminText('factory_map.wip.produced',
                             values: {'count': facts.produced}),
-                        key: ValueKey('map-wip-produced-${node.id}'),
+                        key: ValueKey('map-wip-produced-$keyId'),
                         style: theme.textTheme.bodySmall),
                   if (facts.waitingInput +
                           facts.inUseInput +
@@ -1577,7 +1589,7 @@ class _SequenceStepTile extends StatelessWidget {
                           'inUse': facts.inUseInput,
                           'processed': facts.processedInput,
                         }),
-                        key: ValueKey('map-wip-input-${node.id}'),
+                        key: ValueKey('map-wip-input-$keyId'),
                         style: theme.textTheme.bodySmall),
                 ],
               ],
@@ -1588,7 +1600,7 @@ class _SequenceStepTile extends StatelessWidget {
     );
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 6, 12, 6),
+      padding: EdgeInsets.fromLTRB(childMachine ? 40 : 12, 6, 12, 6),
       child: DecoratedBox(
         decoration: BoxDecoration(
           color:
@@ -1598,7 +1610,7 @@ class _SequenceStepTile extends StatelessWidget {
               current ? Border.all(color: scheme.primary, width: 1.5) : null,
         ),
         child: InkWell(
-          key: node.kind == 'apparatus'
+          key: !group && node.kind == 'apparatus'
               ? ValueKey(
                   'production-map-apparatus-${_orderMapNodeStationId(node)}',
                 )
