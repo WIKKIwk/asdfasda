@@ -790,7 +790,29 @@ void _registerWorkerCompletedWipTests() {
         ).first);
         await _pumpCompletedWorkFrames(tester);
         expect(find.text('4 ta WIP yaratilgan'), findsOneWidget);
-        expect(find.byKey(const ValueKey('wip-worker-all')), findsNothing);
+        Future<void> checkSingleWorker(String scope) async {
+          final filter = find.byKey(ValueKey('wip-worker-$scope'));
+          expect(filter, findsOneWidget);
+          await tester.ensureVisible(filter);
+          await tester.tap(filter);
+          await _pumpCompletedWorkFrames(tester);
+          for (final (id, label) in [
+            ('all', 'Barchasi'),
+            ('otabek', 'Raimjonov Otabek'),
+          ]) {
+            expect(
+              find.descendant(
+                of: find.byKey(ValueKey('wip-worker-$scope-$id')),
+                matching: find.text(label),
+              ),
+              findsOneWidget,
+            );
+          }
+          await tester.tap(filter);
+          await _pumpCompletedWorkFrames(tester);
+        }
+
+        await checkSingleWorker('all');
         expect(find.text('Jami netto: 40 kg'), findsOneWidget);
         expect(find.textContaining('3 ta kirim rulon'), findsOneWidget);
         final group = find.byKey(const ValueKey('worker-wip-group-A'));
@@ -822,6 +844,7 @@ void _registerWorkerCompletedWipTests() {
           expect(find.descendant(of: item(2), matching: find.text('Ombor 2')),
               findsOneWidget);
         }
+        await checkSingleWorker('A');
         await tester.ensureVisible(item(2));
         await tester.tap(item(2));
         await _pumpCompletedWorkFrames(tester);
@@ -838,6 +861,8 @@ void _registerWorkerCompletedWipTests() {
         Map roll(int i, String parent, Map<String, int> weights) => {
           ...output,
           'batch_id': 'roll-$i',
+          'worker_ref': 'otabek',
+          'worker_display_name': 'Raimjonov Otabek',
           'current_location': station == _rezkaId ? '$station chiqim' : 'Ombor 2',
           'qr_payload': '40000000000000000000000$i',
           'parent_batch_id': parent,
@@ -894,7 +919,7 @@ void _registerWorkerCompletedWipTests() {
       expect(key(top), findsOneWidget);
       expect(find.text('4 ta WIP yaratilgan'), findsOneWidget);
       await tap('worker-wip-group-C');
-      expect(key('wip-worker-C'), findsNothing);
+      expect(key('wip-worker-C'), findsOneWidget);
       await tap('worker-wip-group-C');
       await tap('worker-wip-group-A');
       await tap(local);

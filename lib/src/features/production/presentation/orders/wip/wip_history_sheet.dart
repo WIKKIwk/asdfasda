@@ -496,7 +496,7 @@ class _WorkerWipHistorySheetState extends State<_WorkerWipHistorySheet> {
         ),
       ),
       if (expanded) ...[
-        if (_worker == null && group.workerIds.length > 1)
+        if (_worker == null && group.workerIds.isNotEmpty)
           _workerFilter({
             for (final worker in group.workerIds) worker: view.workers[worker]!,
           }, groupId: id),
@@ -585,7 +585,7 @@ class _WorkerWipHistorySheetState extends State<_WorkerWipHistorySheet> {
 
         return WorkerOutputHistory<AdminProgressBatch>(
           key: ValueKey((_future, _workerFilterRevision)),
-          beforeSummary: view != null && view.workers.length > 1
+          beforeSummary: view != null && view.workers.isNotEmpty
               ? _workerFilter(view.workers)
               : null,
           sheetKey: widget.sourceApparatusId.trim().isNotEmpty
