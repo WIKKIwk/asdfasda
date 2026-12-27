@@ -30,6 +30,31 @@ ProductionMapDefinition _map({bool repeated = false}) =>
     );
 
 void main() {
+  test('worked peers follow physical sessions, not shared completion', () {
+    final map = _map(repeated: true);
+    List<String> worked(String state, {String occurrence = 'cut5',
+        Map<String, int> output = const {}}) =>
+        productionMapWorkedApparatuses(
+          map: map,
+          node: _first,
+          stageStates: {'cut1': state, 'cut5': state},
+          producedByApparatus: output,
+          controls: {
+            _cut5: {
+              'o': AdminApparatusQueueOrderActionControl(
+                stageNodeId: occurrence,
+                stageWork: const AdminStageWorkControl(reportSessionId: 'run'),
+              )
+            }
+          },
+        ).map((node) => node.id).toList();
+    expect(worked('completed'), ['cut5']);
+    expect(worked('pending', occurrence: 'later'), isEmpty);
+    expect(worked('pending', output: {_cut1: 10}), ['cut1', 'cut5']);
+    expect(worked('paused'), ['cut1', 'cut5']);
+    expect(worked('frozen', occurrence: 'later'), isEmpty);
+  });
+
   for (final stage in ['pending', 'in_progress']) {
     test('active alternative wins over pending representative: stage=$stage',
         () {

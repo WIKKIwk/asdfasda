@@ -5,12 +5,14 @@ import 'production_map_chain.dart';
 class ProductionMapStageWipFacts {
   const ProductionMapStageWipFacts({
     this.produced = 0,
+    this.producedByApparatus = const {},
     this.waitingInput = 0,
     this.inUseInput = 0,
     this.processedInput = 0,
   });
 
   final int produced;
+  final Map<String, int> producedByApparatus;
   final int waitingInput;
   final int inUseInput;
   final int processedInput;
@@ -23,7 +25,7 @@ ProductionMapStageWipFacts productionMapStageWipFacts({
   required ProductionMapNode node,
   required Iterable<AdminProgressBatch> batches,
 }) {
-  var produced = 0;
+  final producers = <String, int>{};
   var waiting = 0;
   var inUse = 0;
   var processed = 0;
@@ -37,7 +39,8 @@ ProductionMapStageWipFacts productionMapStageWipFacts({
         : batch.qrPayload.trim();
     if (key.isEmpty || !seen.add(key)) continue;
     if (productionMapStageProducedBatch(map: map, node: node, batch: batch)) {
-      produced++;
+      producers.update(batch.apparatus.trim(), (count) => count + 1,
+          ifAbsent: () => 1);
     }
     if (!productionMapWipConsumerIds(
       map: map,
@@ -58,7 +61,8 @@ ProductionMapStageWipFacts productionMapStageWipFacts({
     }
   }
   return ProductionMapStageWipFacts(
-      produced: produced,
+      produced: producers.values.fold<int>(0, (sum, count) => sum + count),
+      producedByApparatus: Map.unmodifiable(producers),
       waitingInput: waiting,
       inUseInput: inUse,
       processedInput: processed);

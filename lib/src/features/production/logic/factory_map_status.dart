@@ -203,6 +203,43 @@ ProductionMapNode productionMapLiveStageNode({
   return selected;
 }
 
+/// Physical machines for one alternative stage, in map order. ERP can mark
+/// every candidate completed or frozen, including machines that never ran.
+List<ProductionMapNode> productionMapWorkedApparatuses({
+  required ProductionMapDefinition map,
+  required ProductionMapNode node,
+  required Map<String, String> stageStates,
+  required Map<String, int> producedByApparatus,
+  required Map<String, Map<String, AdminApparatusQueueOrderActionControl>>
+      controls,
+}) {
+  final group = node.alternativeGroupId.trim();
+  if (node.kind != 'apparatus' || group.isEmpty) return [node];
+  final peers = map.nodes.where((candidate) =>
+      candidate.kind == 'apparatus' &&
+      candidate.alternativeGroupId.trim() == group);
+  final worked = <String, ProductionMapNode>{};
+  for (final peer in peers) {
+    final id = peer.apparatusId.trim();
+    if (id.isEmpty) continue;
+    final state = stageStates[peer.id];
+    final control = controls[id]?[map.id.trim()];
+    final occurrence = control?.stageNodeId.trim() ?? '';
+    final sameStage = occurrence.isEmpty
+        ? map.nodes.where((n) => n.apparatusId.trim() == id).length == 1
+        : peers.any((n) => n.id.trim() == occurrence);
+    final work = sameStage ? control?.stageWork : null;
+    if ((producedByApparatus[id] ?? 0) > 0 ||
+        const {'in_progress', 'paused', 'print_preflight'}.contains(state) ||
+        work?.reportSessionId.trim().isNotEmpty == true ||
+        work?.localCompleted == true ||
+        (sameStage && control?.workActivity != null)) {
+      worked.putIfAbsent(id, () => peer);
+    }
+  }
+  return worked.values.toList(growable: false);
+}
+
 FactoryMapStatus productionMapStageDisplayStatus({
   required ProductionMapDefinition map,
   required ProductionMapNode node,

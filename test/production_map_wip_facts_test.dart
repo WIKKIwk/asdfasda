@@ -71,6 +71,7 @@ void main() {
     final output = productionMapStageWipFacts(
         map: map, node: map.nodes[1], batches: batches);
     expect(output.produced, 8);
+    expect(output.producedByApparatus, {lam2: 8});
     expect(output.inUseInput, 0);
     final input = productionMapStageWipFacts(
         map: map, node: map.nodes[3], batches: batches);
