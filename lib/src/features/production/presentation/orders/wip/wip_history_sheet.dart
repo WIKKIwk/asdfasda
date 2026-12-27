@@ -404,10 +404,8 @@ class _WorkerWipHistorySheetState extends State<_WorkerWipHistorySheet> {
           decimalPlaces: 6,
           trimTrailingZeros: true,
         );
-    String label(WipHistoryInput source) =>
-        source.qr.isNotEmpty ? source.qr : source.id;
     String shortLabel(WipHistoryInput source) {
-      final labelText = label(source);
+      final labelText = source.qr.isNotEmpty ? source.qr : source.id;
       // Legacy IDs end with the action name. Use the unique stamp instead.
       final value = labelText.startsWith('progress-batch:')
           ? labelText.split(':')[1]
@@ -449,27 +447,8 @@ class _WorkerWipHistorySheetState extends State<_WorkerWipHistorySheet> {
           }),
         ),
       ),
-      if (expanded) ...[
-        for (final source in inputs)
-          if (merged ||
-              source.apparatus.isNotEmpty ||
-              label(source) != shortLabel(source))
-            Padding(
-              padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
-              child: Text(
-                [
-                  if (merged || label(source) != shortLabel(source))
-                    label(source),
-                  if (source.apparatus.isNotEmpty)
-                    canonicalApparatusDisplayLabel(
-                        source.apparatus, widget.apparatusCatalog),
-                  if (merged && source.netUnits != null) kg(source.netUnits!),
-                ].join(' · '),
-                style: Theme.of(context).textTheme.labelLarge,
-              ),
-            ),
+      if (expanded)
         for (final index in group.indices.reversed) row(index),
-      ],
     ];
   }
 
@@ -916,7 +895,7 @@ class _WorkerWipHistoryCard extends StatelessWidget {
       batch.labelItemCode,
       '${context.l10n.productionText('worker.daily.wip')} ${index + 1}',
     ]);
-    final current = canonicalApparatusDisplayLabel(
+    final current = workerWipLocationLabel(
       _workerWipFirstNotEmpty([
         batch.currentLocation,
         batch.currentApparatus,

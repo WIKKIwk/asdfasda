@@ -806,6 +806,21 @@ void _registerWorkerCompletedWipTests() {
         await _pumpCompletedWorkFrames(tester);
         expect(item(2), findsOneWidget);
         expect(item(3), findsNothing);
+        expect(find.textContaining('400118F2738602CD3643EACA'), findsNothing);
+        expect(find.textContaining('…3643EACA'), findsOneWidget);
+        expect(find.textContaining('Laminatsiya 2'), findsNothing);
+        expect(find.textContaining('apparatus:default:asset-008'), findsNothing);
+        expect(find.descendant(of: item(2), matching: find.text('Hozirgi joyi')),
+            findsOneWidget);
+        expect(find.descendant(of: item(2), matching: find.textContaining('apparatus:')),
+            findsNothing);
+        if (station == _rezkaId) {
+          expect(find.descendant(of: item(2), matching: find.text('Rezka chiqim')),
+              findsOneWidget);
+        } else {
+          expect(find.descendant(of: item(2), matching: find.text('Ombor 2')),
+              findsOneWidget);
+        }
         await tester.ensureVisible(item(2));
         await tester.tap(item(2));
         await _pumpCompletedWorkFrames(tester);
@@ -822,6 +837,7 @@ void _registerWorkerCompletedWipTests() {
         Map roll(int i, String parent, Map<String, int> weights) => {
           ...output,
           'batch_id': 'roll-$i',
+          'current_location': station == _rezkaId ? '$station chiqim' : 'Ombor 2',
           'qr_payload': '40000000000000000000000$i',
           'parent_batch_id': parent,
           'completed_at_unix': 100 + i,
@@ -833,7 +849,11 @@ void _registerWorkerCompletedWipTests() {
             if (i != 3)
               'source_input_links': [
                 for (final id in weights.keys)
-                  {'input_batch_id': id, 'input_qr_payload': 'QR-$id'},
+                  {
+                    'input_batch_id': id,
+                    'input_qr_payload': id == 'A' ? '400118F2738602CD3643EACA' : 'QR-$id',
+                    'source_apparatus': 'apparatus:default:asset-008',
+                  },
               ],
           },
         };

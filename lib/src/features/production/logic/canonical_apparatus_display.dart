@@ -29,6 +29,20 @@ String canonicalApparatusDisplayLabel(
   return canonicalApparatusNamesById(apparatus)[id] ?? id;
 }
 
+// WIP locations can include a suffix, e.g. "<apparatus ID> chiqim".
+String workerWipLocationLabel(
+  String location,
+  Iterable<AdminApparatus> apparatus,
+) {
+  final text = location.trim();
+  if (!text.startsWith('apparatus:')) return text;
+  final id = text.split(RegExp(r'\s+')).first;
+  final name = canonicalApparatusNamesById(apparatus)[id];
+  final suffix = text.substring(id.length).trim();
+  if (name == null) return suffix.isEmpty ? '—' : suffix;
+  return suffix.isEmpty ? name : '$name $suffix';
+}
+
 List<String> canonicalApparatusDisplayLabels(
   Iterable<String> apparatusIds,
   Iterable<AdminApparatus> apparatus,

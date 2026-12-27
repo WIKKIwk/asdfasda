@@ -1,5 +1,7 @@
 import 'package:accord_mobile_v2/src/core/api/mobile_api.dart';
+import 'package:accord_mobile_v2/src/features/production/logic/canonical_apparatus_display.dart';
 import 'package:accord_mobile_v2/src/features/production/logic/worker/wip_history_groups.dart';
+import 'package:accord_mobile_v2/src/features/shared/models/app_models.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 AdminProgressBatch output(String id, List<String> inputs,
@@ -21,6 +23,16 @@ AdminProgressBatch output(String id, List<String> inputs,
 }
 
 void main() {
+  test('current WIP location resolves the apparatus and preserves the suffix', () {
+    const id = 'apparatus:default:asset-014';
+    const catalog = [AdminApparatus(id: id, name: 'Rezka 5')];
+    expect(workerWipLocationLabel('$id chiqim', catalog), 'Rezka 5 chiqim');
+    expect(workerWipLocationLabel(id, catalog), 'Rezka 5');
+    expect(workerWipLocationLabel('Ombor 2', catalog), 'Ombor 2');
+    expect(workerWipLocationLabel('$id chiqim', const []), 'chiqim');
+    expect(workerWipLocationLabel(id, const []), '—');
+  });
+
   test(
       'a late splice joins existing groups without repeating any output or input weight',
       () {

@@ -1,9 +1,9 @@
 import '../../../../core/api/mobile_api.dart';
 
 class WipHistoryInput {
-  const WipHistoryInput(this.id, this.qr, this.apparatus, this.netUnits);
+  const WipHistoryInput(this.id, this.qr, this.netUnits);
 
-  final String id, qr, apparatus;
+  final String id, qr;
   final int? netUnits;
 }
 
@@ -31,7 +31,6 @@ List<WipHistoryInput> _inputs(AdminProgressBatch batch) {
     return WipHistoryInput(
       id,
       link?['input_qr_payload']?.toString().trim() ?? '',
-      link?['source_apparatus']?.toString().trim() ?? '',
       kg is num && kg.isFinite && kg >= 0 && kg < 1e12
           ? (kg * 1000000).round()
           : null,
@@ -84,7 +83,6 @@ List<WipHistoryGroup> groupWipHistory(List<AdminProgressBatch> batches) {
       group.inputs[input.id] = WipHistoryInput(
         input.id,
         input.qr.isNotEmpty ? input.qr : old?.qr ?? '',
-        input.apparatus.isNotEmpty ? input.apparatus : old?.apparatus ?? '',
         input.netUnits ?? old?.netUnits,
       );
     }
