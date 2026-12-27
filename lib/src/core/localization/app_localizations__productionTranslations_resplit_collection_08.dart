@@ -163,6 +163,61 @@ const _productionTranslationsPart08 = {
     'ru':
         'Merge не выполнен: в текущем рулоне {active} кадров, а в отсканированном WIP — {scanned}. Отсканируйте WIP с таким же количеством кадров.',
   },
+  'worker.wip_move.action': {
+    'uz': 'Boshqa WIP’ga ko‘chirish',
+    'en': 'Move to another WIP',
+    'ru': 'Перенести на другой WIP',
+  },
+  'worker.wip_move.scan': {
+    'uz': 'Yangi kirim rulon QR kodini skanerlang',
+    'en': 'Scan the new input roll QR code',
+    'ru': 'Сканируйте QR нового входного рулона',
+  },
+  'worker.wip_move.code': {
+    'uz': 'Kirim rulon QR kodi',
+    'en': 'Input roll QR code',
+    'ru': 'QR входного рулона',
+  },
+  'worker.wip_move.confirm': {
+    'uz': '{roll} rulonini {input} kirim WIP’iga ko‘chirasizmi? Yangi kadrlar shu WIP’dan hisoblanadi.',
+    'en': 'Move roll {roll} to input {input}? Further output will count against this input.',
+    'ru': 'Перенести рулон {roll} на входной WIP {input}? Следующий выпуск будет учтён по этому WIP.',
+  },
+  'worker.wip_move.done': {
+    'uz': 'Rulon boshqa WIP’ga ko‘chirildi. QR o‘zgarmadi.',
+    'en': 'Roll moved. The QR code is unchanged.',
+    'ru': 'Рулон перенесён. QR-код не изменился.',
+  },
+  'worker.wip_move.check': {
+    'uz': 'Ko‘chirish tasdiqlanmadi. WIP tarixini tekshiring.',
+    'en': 'Move unconfirmed. Check the WIP history.',
+    'ru': 'Перенос не подтверждён. Проверьте историю WIP.',
+  },
+  'worker.wip_move.denied': {
+    'uz': 'Bu rulonni ko‘chirib bo‘lmaydi. Ish holati va kirim WIP’ini tekshiring.',
+    'en': 'Cannot move this roll. Check the run and input WIP.',
+    'ru': 'Перенос невозможен. Проверьте состояние работы и входной WIP.',
+  },
+  'worker.wip_move.meters': {
+    'uz': 'Chiqim metraji kirim rulonlari metrajidan oshadi. Kiritilgan metrajni tekshiring.',
+    'en': 'Output length exceeds the scanned input length. Check the length entered.',
+    'ru': 'Метраж выпуска превышает входной метраж. Проверьте введённое значение.',
+  },
+  'worker.wip_move.limit': {
+    'uz': 'Kirim rulon limiti oshdi',
+    'en': 'Input roll limit exceeded',
+    'ru': 'Превышен лимит входного рулона',
+  },
+  'worker.wip_move.balance': {
+    'uz': 'Kirim  {input}\nChiqarilgan  {used}\nQoldiq  {remaining}\nHozir kiritilgan  {requested}',
+    'en': 'Input  {input}\nProduced  {used}\nRemaining  {remaining}\nEntered  {requested}',
+    'ru': 'Вход  {input}\nВыпущено  {used}\nОстаток  {remaining}\nВведено  {requested}',
+  },
+  'worker.wip_move.help': {
+    'uz': 'Avval chiqarilgan rulon boshqa WIP’ga tegishlimi? «Tugallangan» bo‘limida buyurtmani oching. O‘sha rulon ustiga bosib turing, «Boshqa WIP’ga ko‘chirish»ni bosing va to‘g‘ri kirim rulon QR kodini skanerlang.',
+    'en': 'Was an earlier roll made from another WIP? Open the order in Completed. Hold that roll, tap Move to another WIP, then scan the correct input roll QR code.',
+    'ru': 'Уже выпущенный рулон относится к другому WIP? Откройте заказ в разделе «Завершённые». Нажмите и удерживайте рулон, выберите «Перенести на другой WIP» и отсканируйте QR нужного входного рулона.',
+  },
   'worker.error.rezka_net_limit_exceeded': {
     'uz': 'Jami netto vazn skanerlangan rulonlar netto vaznidan oshadi. Kiritilgan vaznni tekshiring.',
     'en': 'Total net output would exceed the net weight of the scanned rolls. Check the weight you entered.',

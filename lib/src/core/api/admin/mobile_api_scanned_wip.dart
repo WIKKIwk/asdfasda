@@ -120,7 +120,8 @@ extension MobileApiScannedWip on MobileApi {
     if (!input.canReturn ||
         orderId.trim().isEmpty ||
         stageNodeId.trim().isEmpty ||
-        await TestModeController.instance.isEnabled()) {
+        await TestModeController.instance.isEnabled() ||
+        scope != currentSessionReadScope()) {
       throw const MobileApiException(
           code: 'queue_action_not_allowed', message: '');
     }
@@ -132,6 +133,25 @@ extension MobileApiScannedWip on MobileApi {
       'batch_id': input.batchId,
       'token': input.returnToken
     });
+    await _postWipChange('scanned-wips/return', body);
+  }
+
+  Future<void> adminMoveWipOutput(AdminProgressBatch batch, String qr) async {
+    final scope = currentSessionReadScope();
+    if (batch.batchId.trim().isEmpty || batch.parentBatchId.trim().isEmpty ||
+        qr.trim().isEmpty || await TestModeController.instance.isEnabled() ||
+        scope != currentSessionReadScope()) {
+      throw const MobileApiException(code: 'wip_move_denied', message: '');
+    }
+    await _postWipChange('wip-output/move', jsonEncode({
+      'batch_id': batch.batchId,
+      'from_input_batch_id': batch.parentBatchId,
+      'qr_payload': qr.trim(),
+    }));
+  }
+
+  Future<void> _postWipChange(String path, String body) async {
+    final scope = currentSessionReadScope();
     final response = await _sendAuthorized(() {
       if (scope != currentSessionReadScope()) {
         throw const MobileApiException(
@@ -139,7 +159,7 @@ extension MobileApiScannedWip on MobileApi {
       }
       return _post(
           Uri.parse(
-              '${MobileApi.baseUrl}/v1/mobile/admin/production-maps/scanned-wips/return'),
+              '${MobileApi.baseUrl}/v1/mobile/admin/production-maps/$path'),
           headers: _headers(requireToken())
             ..['Content-Type'] = 'application/json',
           body: body);
@@ -153,7 +173,7 @@ extension MobileApiScannedWip on MobileApi {
     }
     final reply = jsonDecode(response.body);
     if (reply is! Map || reply['ok'] != true) {
-      throw const FormatException('Invalid WIP return response');
+      throw const FormatException('Invalid WIP response');
     }
   }
 }

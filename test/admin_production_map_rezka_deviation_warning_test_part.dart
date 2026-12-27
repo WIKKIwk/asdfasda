@@ -15,6 +15,12 @@ void _registerRezkaDeviationWarningTests() {
         } else {
           await fixture.print(0);
         }
+        expect(find.byKey(const ValueKey('wip-limit-dialog')), findsOneWidget);
+        expect(find.textContaining('«Tugallangan»'), findsOneWidget);
+        expect(find.textContaining('Boshqa WIP'), findsOneWidget);
+        expect(find.textContaining('98 kg'), findsOneWidget);
+        await tester.tap(find.text('Tushundim'));
+        await tester.pumpAndSettle();
         expect(find.textContaining('Jami netto vazn'), findsOneWidget);
         expect(fixture.reprints, 0);
         expect(fixture.frames, isEmpty);
@@ -719,7 +725,7 @@ Future<void> _withRezkaDeviationDialog(WidgetTester tester,
     final body = jsonDecode(request.body) as Map<String, dynamic>;
     if (request.url.path.endsWith('/queue-action')) {
       if (fixture.rejectWeight) {
-        return http.Response('{"error":"rezka_net_limit_exceeded"}', 409);
+        return http.Response('{"error":"rezka_net_limit_exceeded","wip_balance":{"input":100,"used":98,"remaining":2,"requested":10}}', 409);
       }
       final index = body['rezka_record_frame_index'] as int?;
       if (index == null) {

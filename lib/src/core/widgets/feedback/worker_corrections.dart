@@ -41,7 +41,7 @@ class WorkerCancelStartButton extends StatelessWidget {
           ])));
 }
 
-enum _WorkerReactivationChoice { reactivate, details }
+enum _WorkerReactivationChoice { reactivate, details, move }
 
 /// A failed or stale preview must never enable the write. Details remain
 /// accessible even when the server denies reactivation.
@@ -57,6 +57,7 @@ Future<bool> previewWorkerReactivation({
   bool Function()? isCurrent,
   bool preparation = false,
   Future<void> Function()? showDetails,
+  Future<bool> Function()? moveWip,
   bool showDenialDetails = true,
 }) async {
   final scope = currentSessionReadScope();
@@ -87,6 +88,7 @@ Future<bool> previewWorkerReactivation({
     explanation: explanation,
     preparation: preparation,
     showDetails: showDetails,
+    moveWip: moveWip,
     showDenialDetails: showDenialDetails,
     isCurrent: isCurrent,
   );
@@ -101,6 +103,7 @@ Future<bool> presentWorkerReactivation({
   required String explanation,
   bool preparation = false,
   Future<void> Function()? showDetails,
+  Future<bool> Function()? moveWip,
   bool showDenialDetails = true,
   bool Function()? isCurrent,
 }) async {
@@ -158,6 +161,16 @@ Future<bool> presentWorkerReactivation({
                 label: Text(
                     l10n.productionText('worker.reactivate.reason_details')),
               ),
+            if (moveWip != null) ...[
+              const SizedBox(height: 8),
+              OutlinedButton.icon(
+                key: const ValueKey('worker-move-wip'),
+                onPressed: () => Navigator.of(sheetContext)
+                    .pop(_WorkerReactivationChoice.move),
+                icon: const Icon(Icons.swap_horiz_rounded),
+                label: Text(l10n.productionText('worker.wip_move.action')),
+              ),
+            ],
             if (showDetails != null) ...[
               const SizedBox(height: 8),
               OutlinedButton.icon(
@@ -177,6 +190,9 @@ Future<bool> presentWorkerReactivation({
   if (!context.mounted || scope != currentSessionReadScope() ||
       isCurrent?.call() == false) {
     return false;
+  }
+  if (choice == _WorkerReactivationChoice.move && moveWip != null) {
+    return moveWip();
   }
   if (choice == _WorkerReactivationChoice.details) {
     await showDetails?.call();

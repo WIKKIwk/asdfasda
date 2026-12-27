@@ -283,7 +283,10 @@ extension _IntegratedLaminationAstatka on _ReadOnlyOrderDetailSheetState {
         final preferences = await SharedPreferences.getInstance();
         await preferences.remove(pendingKey);
       }
-      if (mounted) {
+      if (!committed && mounted && contextCurrent() && error is MobileApiException &&
+          error.code == 'lamination_meter_limit_exceeded') {
+        await _showWipLimit(context, error);
+      } else if (mounted) {
         _showSheetNotice(committed
             ? context.l10n.productionText('worker.layer_remainder.print_failed')
             : _sheetActionErrorText(error));

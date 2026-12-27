@@ -1970,6 +1970,11 @@ class _ReadOnlyOrderDetailSheetState extends State<_ReadOnlyOrderDetailSheet>
           _detailReadScope != currentSessionReadScope()) {
         return false;
       }
+      if (mounted && error is MobileApiException &&
+          error.code == 'lamination_meter_limit_exceeded') {
+        await _showWipLimit(context, error);
+        return false;
+      }
       if (surfaceRezkaMeasurementError &&
           error is MobileApiException &&
           const {'rezka_bobina_mode_changed', 'rezka_net_limit_exceeded'}

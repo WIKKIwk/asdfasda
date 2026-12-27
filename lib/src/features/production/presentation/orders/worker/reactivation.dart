@@ -145,5 +145,104 @@ Future<bool> _showWorkerWorkReactivation({
     action: l10n.productionText(actionKey),
     explanation: l10n.productionText(explanationKey),
     showDetails: showDetails,
+    moveWip: batch != null &&
+            const {'cut', 'laminate'}.contains(apparatus.operation.trim()) &&
+            !productionMapUsesFlexoLak(order.map, apparatus.id) &&
+            _canMoveWip(batch)
+        ? () => _moveWip(context, batch)
+        : null,
+  );
+}
+
+bool _canMoveWip(AdminProgressBatch batch) {
+  final worker = AppSession.instance.workspaceProfile;
+  final links = batch.payloadJson['source_input_links'];
+  return worker != null &&
+      worker.role.isApparatusOperator &&
+      worker.assignedApparatus.contains(batch.apparatus) &&
+      worker.ref.isNotEmpty && worker.ref == batch.workerRef &&
+      userRoleToJson(worker.role) == batch.workerRole &&
+      const {'roll_complete', 'detach_roll', 'pause'}.contains(batch.action) &&
+      batch.parentBatchId.isNotEmpty && batch.wipStatus == 'waiting' &&
+      batch.usedBySessionId.isEmpty && batch.processedBySessionId.isEmpty &&
+      !batch.payloadJson.containsKey('wip_source_move') &&
+      links is List && links.length == 1;
+}
+
+Future<bool> _moveWip(BuildContext context, AdminProgressBatch batch) async {
+  final scope = currentSessionReadScope();
+  final l10n = context.l10n;
+  final qr = await showRawMaterialScanDialog(context,
+      title: l10n.productionText('worker.wip_move.scan'),
+      manualLabel: l10n.productionText('worker.wip_move.code'));
+  if (qr == null || !context.mounted || scope != currentSessionReadScope()) {
+    return false;
+  }
+  final confirmed = await showM3ConfirmDialog(
+    context: context,
+    title: l10n.productionText('worker.wip_move.action'),
+    message: l10n.productionText('worker.wip_move.confirm',
+        values: {'roll': batch.qrPayload, 'input': qr}),
+    cancelLabel: l10n.productionText('worker.cancel_start.back'),
+    confirmLabel: l10n.productionText('worker.wip_move.action'),
+    confirmButtonKey: const ValueKey('worker-move-wip-confirm'),
+    verticalActions: true,
+  );
+  if (confirmed != true || !context.mounted ||
+      scope != currentSessionReadScope() || !_canMoveWip(batch)) {
+    return false;
+  }
+  Object? failure;
+  try {
+    await MobileApi.instance.adminMoveWipOutput(batch, qr)
+        .timeout(const Duration(seconds: 20));
+  } catch (error) {
+    failure = error;
+  }
+  if (!context.mounted || scope != currentSessionReadScope()) return false;
+  showTopNotice(
+    context,
+    failure == null
+        ? l10n.productionText('worker.wip_move.done')
+        : failure is MobileApiException && failure.statusCode == 409
+            ? l10n.productionErrorMessage(failure.code,
+                fallback: l10n.productionText('worker.wip_move.denied'))
+            : l10n.productionText('worker.wip_move.check'),
+    tone: failure == null ? TopNoticeTone.success : TopNoticeTone.error,
+  );
+  // Even on a lost acknowledgement re-read both the queue and the history.
+  return true;
+}
+
+Future<void> _showWipLimit(BuildContext context, MobileApiException error) {
+  final l10n = context.l10n;
+  final values = error.diagnostics['wip_balance'];
+  final unit = error.code == 'rezka_net_limit_exceeded' ? 'kg' : 'm';
+  final metrics = <String, String>{};
+  for (final key in ['input', 'used', 'remaining', 'requested']) {
+    final value = values is Map ? values[key] : null;
+    if (value is num && value.isFinite) {
+      metrics[key] = '${formatRawQuantity(value.toDouble())} $unit';
+    }
+  }
+  return showDialog<void>(
+    context: context,
+    builder: (dialog) => AlertDialog(
+      key: const ValueKey('wip-limit-dialog'),
+      scrollable: true,
+      title: Text(l10n.productionText('worker.wip_move.limit')),
+      content: Text([
+        l10n.productionErrorMessage(error.code),
+        if (metrics.length == 4)
+          l10n.productionText('worker.wip_move.balance', values: metrics),
+        l10n.productionText('worker.wip_move.help'),
+      ].join('\n\n')),
+      actions: [
+        FilledButton(
+          onPressed: () => Navigator.of(dialog).pop(),
+          child: Text(l10n.productionText('worker.rezka.weight_warning.ok')),
+        ),
+      ],
+    ),
   );
 }

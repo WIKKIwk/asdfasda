@@ -54,6 +54,7 @@ import '../../../../core/widgets/feedback/m3_confirm_dialog.dart';
 import '../../../../core/widgets/feedback/rps_qr_reprint_sheet.dart';
 import '../../../../core/widgets/feedback/worker_action_sheet.dart';
 import '../../../../core/widgets/feedback/worker_corrections.dart';
+import '../../../../core/widgets/scanner/raw_material_scan_dialog.dart';
 import '../../../../core/widgets/feedback/worker_order_detail_sheet.dart';
 import '../../../../core/widgets/forms/worker_rezka_fields.dart';
 import '../../../../core/widgets/lists/expandable_section_header.dart';

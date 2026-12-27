@@ -17,6 +17,7 @@ class _ReactivationFixture {
   final UserRole viewerRole;
   final String station;
   final String? denial;
+  bool movable = false;
   final requests = <http.Request>[];
   final writes = <http.Request>[];
   static const orderId = 'zakaz-reactivation-exact-order';
@@ -141,6 +142,10 @@ class _ReactivationFixture {
     } else {
       await tester.tap(row);
       await _pumpCompletedWorkFrames(tester);
+      if (movable) {
+        await tester.tap(find.byKey(const ValueKey('worker-wip-group-input-one')));
+        await _pumpCompletedWorkFrames(tester);
+      }
       await tester.longPress(find.byKey(const ValueKey('worker-wip-item-0')));
     }
     await _pumpCompletedWorkFrames(tester);
@@ -179,10 +184,16 @@ class _ReactivationFixture {
                 'order_id': orderId,
                 'apparatus': station,
                 'current_apparatus': station,
+                if (movable) ...{
+                  'parent_batch_id': 'input-one',
+                  'payload_json': {
+                    'source_input_links': [{'input_batch_id': 'input-one'}]
+                  },
+                },
                 'worker_role': userRoleToJson(producerRole),
                 'worker_ref': workerRef,
-                'action': 'complete',
-                'status': 'completed',
+                'action': movable ? 'detach_roll' : 'complete',
+                'status': movable ? 'roll_detached' : 'completed',
                 'wip_status': 'waiting',
                 'produced_qty': 100,
                 'uom': 'm',
@@ -198,14 +209,56 @@ class _ReactivationFixture {
 }
 
 void _registerReactivationTests() {
+  for (final (station, role) in [
+    (_lamination1Id, UserRole.aparatchi),
+    (_rezkaId, UserRole.aparatchi),
+    (_rezkaId, UserRole.rezkaMaster),
+  ]) {
+    testWidgets('move WIP from long press on $station for $role', (tester) async {
+      final platform = MobileScannerPlatform.instance;
+      MobileScannerPlatform.instance = _WorkerWipQrScannerPlatform();
+      addTearDown(() => MobileScannerPlatform.instance = platform);
+      final fixture = _ReactivationFixture(station,
+          producerRole: role, viewerRole: role)..movable = true;
+      await http.runWithClient(() async {
+        await fixture.open(tester);
+        await fixture.longPressTarget(tester);
+        final move = find.byKey(const ValueKey('worker-move-wip'));
+        await tester.ensureVisible(move);
+        await tester.tap(move);
+        await _pumpCompletedWorkFrames(tester);
+        await tester.enterText(find.byType(TextField).last, '400118D5A225166D31898C1E');
+        await tester.testTextInput.receiveAction(TextInputAction.done);
+        await _pumpCompletedWorkFrames(tester);
+        expect(fixture.writes, isEmpty);
+        await tester.tap(find.byKey(const ValueKey('worker-move-wip-confirm')));
+        await _pumpCompletedWorkFrames(tester);
+        expect(fixture.writes.single.method, 'POST');
+        expect(jsonDecode(fixture.writes.single.body), {
+          'batch_id': _ReactivationFixture.batchId,
+          'from_input_batch_id': 'input-one',
+          'qr_payload': '400118D5A225166D31898C1E',
+        });
+        expect(fixture.requests.where((r) => r.url.path.endsWith('/wip-batches')).length,
+            greaterThan(1));
+      }, () => MockClient((request) async {
+        if (request.url.path.endsWith('/wip-output/move')) {
+          fixture.writes.add(request);
+          return http.Response('{"ok":true}', 200);
+        }
+        return fixture.respond(request);
+      }));
+    });
+  }
   for (final station in [_print8Id, _lamination1Id, _rezkaId]) {
     testWidgets('assigned next shift can reopen completed work on $station',
         (tester) async {
-      final fixture = _ReactivationFixture(station);
+      final fixture = _ReactivationFixture(station)..movable = station != _print8Id;
       await http.runWithClient(() async {
         await fixture.open(tester, actingWorkerRef: 'incoming-shift-worker');
         expect(AppSession.instance.profile!.ref, 'incoming-shift-worker');
         await fixture.longPressTarget(tester);
+        expect(find.byKey(const ValueKey('worker-move-wip')), findsNothing);
         await tester.tap(
             find.byKey(const ValueKey('worker-reactivate-completed-work')));
         await _pumpCompletedWorkFrames(tester);

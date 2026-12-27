@@ -53,6 +53,7 @@ void main() {
     expect(warning?.remainingKg, 20);
     expect(warning?.nextKg, 40);
     expect(warning?.frameCount, 4);
+    expect((await read('detach_roll', low))?.remainingKg, 20);
     expect(await read('pause', null), isNull);
     expect(await read('pause', {...low, 'next_kg': 20}), isNull);
     expect(await read('pause', {...low, 'frame_count': 0}), isNull);

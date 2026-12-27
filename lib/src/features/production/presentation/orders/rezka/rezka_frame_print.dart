@@ -786,6 +786,7 @@ extension _RezkaFramePrint on _ProgressQtyDialogState {
       _rezkaQueuedFrameIndexes.clear();
       _rezkaPrintQueuePaused = false;
     });
+    if (overLimit) unawaited(_showWipLimit(context, error));
     _setCompletionError(
       overLimit
           ? context.l10n.productionErrorMessage(error.code)
