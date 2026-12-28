@@ -12,6 +12,8 @@ class _DailyWorkWipEditDialogState extends State<_DailyWorkWipEditDialog> {
   late final TextEditingController _rezkaBosmaWaste;
   late final TextEditingController _rezkaLaminationWaste;
   late final TextEditingController _rezkaEdgeWaste;
+  late final TextEditingController _cleanWaste;
+  late final TextEditingController _filmWaste;
   late final TextEditingController _totalWaste;
   late final TextEditingController _description;
 
@@ -45,6 +47,8 @@ class _DailyWorkWipEditDialogState extends State<_DailyWorkWipEditDialog> {
     _rezkaBosmaWaste = _numberController(_batch.rezkaBosmaWaste);
     _rezkaLaminationWaste = _numberController(_batch.rezkaLaminationWaste);
     _rezkaEdgeWaste = _numberController(_batch.rezkaEdgeWaste);
+    _cleanWaste = _numberController(_batch.wasteSplit?.cleanKg);
+    _filmWaste = _numberController(_batch.wasteSplit?.filmKg);
     _totalWaste = _numberController(_batch.totalWaste);
     _description = TextEditingController(text: _batch.description);
   }
@@ -56,6 +60,8 @@ class _DailyWorkWipEditDialogState extends State<_DailyWorkWipEditDialog> {
   @override
   void dispose() {
     _description.dispose();
+    _cleanWaste.dispose();
+    _filmWaste.dispose();
     _totalWaste.dispose();
     _rezkaEdgeWaste.dispose();
     _rezkaLaminationWaste.dispose();
@@ -78,6 +84,7 @@ class _DailyWorkWipEditDialogState extends State<_DailyWorkWipEditDialog> {
     required String label,
     required String suffix,
     bool requiredField = false,
+    bool allowZero = false,
   }) {
     return TextFormField(
       controller: controller,
@@ -101,7 +108,12 @@ class _DailyWorkWipEditDialogState extends State<_DailyWorkWipEditDialog> {
               : null;
         }
         final parsed = double.tryParse(text.replaceAll(',', '.'));
-        if (parsed == null || !parsed.isFinite || parsed <= 0) {
+        if ((identical(controller, _cleanWaste) ||
+                identical(controller, _filmWaste)) &&
+            !WasteSplit.validKg(parsed)) {
+          return context.l10n.productionText('worker.daily.invalid_number');
+        }
+        if (parsed == null || !parsed.isFinite || (allowZero ? parsed < 0 : parsed <= 0)) {
           return context.l10n.productionText(
             'worker.daily.positive_number',
           );
@@ -139,6 +151,9 @@ class _DailyWorkWipEditDialogState extends State<_DailyWorkWipEditDialog> {
         rezkaBosmaWaste: _parse(_rezkaBosmaWaste),
         rezkaLaminationWaste: _parse(_rezkaLaminationWaste),
         rezkaEdgeWaste: _parse(_rezkaEdgeWaste),
+        wasteSplit: _batch.wasteSplit == null
+            ? null
+            : WasteSplit(_parse(_cleanWaste)!, _parse(_filmWaste)!),
         totalWaste: _parse(_totalWaste),
         finishedGoodsKg: _parse(_kg),
         bobinaKg: _parse(_bobina),
@@ -233,7 +248,7 @@ class _DailyWorkWipEditDialogState extends State<_DailyWorkWipEditDialog> {
                               'worker.daily.field.roll',
                             ),
                             suffix: 'kg',
-                            requiredField: true,
+                            requiredField: _batch.wasteSplit == null || _batch.bobinaKg != null,
                           ),
                           ],
                         ],
@@ -264,6 +279,7 @@ class _DailyWorkWipEditDialogState extends State<_DailyWorkWipEditDialog> {
                           const SizedBox(height: 10),
                           _quantityField(
                             controller: _printLeftover,
+                            allowZero: _batch.laminationPrintLeftoverRolls == 0,
                             label: context.l10n.productionText(
                               'worker.daily.field.print_leftover',
                             ),
@@ -276,6 +292,7 @@ class _DailyWorkWipEditDialogState extends State<_DailyWorkWipEditDialog> {
                           const SizedBox(height: 10),
                           _quantityField(
                             controller: _filmLeftover,
+                            allowZero: _batch.laminationFilmLeftoverRolls == 0,
                             label: context.l10n.productionText(
                               'worker.daily.field.film_leftover',
                             ),
@@ -283,6 +300,20 @@ class _DailyWorkWipEditDialogState extends State<_DailyWorkWipEditDialog> {
                             requiredField: true,
                           ),
                         ],
+                        if (_batch.wasteSplit != null)
+                          for (final (controller, key) in [
+                            (_cleanWaste, 'worker.daily.field.clean_waste'),
+                            (_filmWaste, 'worker.daily.field.film_waste'),
+                          ]) ...[
+                            const SizedBox(height: 10),
+                            _quantityField(
+                              controller: controller,
+                              label: context.l10n.productionText(key),
+                              suffix: 'kg',
+                              requiredField: true,
+                              allowZero: true,
+                            ),
+                          ],
                         if (_showTotalWaste) ...[
                           const SizedBox(height: 10),
                           _quantityField(

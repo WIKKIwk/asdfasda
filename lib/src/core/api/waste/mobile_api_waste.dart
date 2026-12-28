@@ -6,8 +6,11 @@ class WasteSplit {
   final double cleanKg;
   final double filmKg;
 
-  bool get valid => cleanKg.isFinite && cleanKg >= 0 &&
-      filmKg.isFinite && filmKg >= 0;
+  static bool validKg(double? kg) =>
+      kg != null && kg.isFinite && kg >= 0 && kg < 1e12 &&
+      (kg * 1000000).roundToDouble() / 1000000 == kg;
+
+  bool get valid => validKg(cleanKg) && validKg(filmKg);
 
   Map<String, double> toJson() => {'clean_kg': cleanKg, 'film_kg': filmKg};
 

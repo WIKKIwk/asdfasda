@@ -344,6 +344,7 @@ class _DailyWorkWipCorrectionDraft {
     required this.rezkaBosmaWaste,
     required this.rezkaLaminationWaste,
     required this.rezkaEdgeWaste,
+    required this.wasteSplit,
     required this.totalWaste,
     required this.finishedGoodsKg,
     required this.bobinaKg,
@@ -360,6 +361,7 @@ class _DailyWorkWipCorrectionDraft {
   final double? rezkaBosmaWaste;
   final double? rezkaLaminationWaste;
   final double? rezkaEdgeWaste;
+  final WasteSplit? wasteSplit;
   final double? totalWaste;
   final double? finishedGoodsKg;
   final double? bobinaKg;
@@ -382,6 +384,7 @@ class _DailyWorkWipCorrectionDraft {
       rezkaBosmaWaste: rezkaBosmaWaste,
       rezkaLaminationWaste: rezkaLaminationWaste,
       rezkaEdgeWaste: rezkaEdgeWaste,
+      wasteSplit: wasteSplit,
       totalWaste: totalWaste,
       finishedGoodsKg: finishedGoodsKg,
       bobinaKg: bobinaKg,

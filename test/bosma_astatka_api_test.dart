@@ -108,6 +108,7 @@ void main() {
   test('rejects invalid or ambiguous split before sending', () async {
     for (final (split, total) in [
       (const WasteSplit(-1, 0), null),
+      (const WasteSplit(0.0000001, 0), null),
       (const WasteSplit(1, double.nan), null),
       (const WasteSplit(1, 3), 4.0),
     ]) {

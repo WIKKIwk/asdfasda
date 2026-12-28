@@ -1485,6 +1485,10 @@ class _ProgressQtyDialogState extends State<_ProgressQtyDialog> {
         suffix: 'kg',
         requiredField: true,
         allowZero: true,
+        additionalValidator: (value) =>
+            WasteSplit.validKg(_parseQty(value ?? ''))
+                ? null
+                : context.l10n.productionText('worker.daily.invalid_number'),
       ),
       const SizedBox(height: 10),
     ],

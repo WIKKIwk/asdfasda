@@ -436,6 +436,7 @@ class AdminProgressBatchCorrectionInput {
     this.rezkaBosmaWaste,
     this.rezkaLaminationWaste,
     this.rezkaEdgeWaste,
+    this.wasteSplit,
     this.totalWaste,
     this.finishedGoodsKg,
     this.bobinaKg,
@@ -454,6 +455,7 @@ class AdminProgressBatchCorrectionInput {
   final double? rezkaBosmaWaste;
   final double? rezkaLaminationWaste;
   final double? rezkaEdgeWaste;
+  final WasteSplit? wasteSplit;
   final double? totalWaste;
   final double? finishedGoodsKg;
   final double? bobinaKg;
@@ -473,7 +475,10 @@ class AdminProgressBatchCorrectionInput {
         'rezka_bosma_waste': rezkaBosmaWaste,
         'rezka_lamination_waste': rezkaLaminationWaste,
         'rezka_edge_waste': rezkaEdgeWaste,
-        'total_waste': totalWaste,
+        if (wasteSplit case final split?)
+          'waste_split': split.toJson()
+        else
+          'total_waste': totalWaste,
         'finished_goods_kg': finishedGoodsKg,
         'bobina_kg': bobinaKg,
         'finished_goods_meter': finishedGoodsMeter,

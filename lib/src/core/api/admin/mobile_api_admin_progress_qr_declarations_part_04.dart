@@ -285,6 +285,8 @@ extension MobileApiAdminProgressQr on MobileApi {
   ) async {
     if (input.batchId.trim().isEmpty ||
         input.expectedRevision <= 0 ||
+        (input.wasteSplit != null &&
+            (input.totalWaste != null || !input.wasteSplit!.valid)) ||
         !input.producedQty.isFinite ||
         input.producedQty <= 0 ||
         input.uom.trim().isEmpty ||
@@ -318,6 +320,13 @@ extension MobileApiAdminProgressQr on MobileApi {
         throw const MobileApiException(
           code: 'progress_batch_correction_conflict',
           message: 'WIP boshqa joyda yangilangan',
+        );
+      }
+      if ((input.wasteSplit != null && current.wasteSplit == null) ||
+          (current.wasteSplit != null && input.totalWaste != null)) {
+        throw const MobileApiException(
+          code: 'progress_input_invalid',
+          message: 'Chiqindi turi mos kelmadi',
         );
       }
       final corrected = AdminProgressBatch(
@@ -361,7 +370,10 @@ extension MobileApiAdminProgressQr on MobileApi {
         processedByApparatus: current.processedByApparatus,
         startedAtUnix: current.startedAtUnix,
         completedAtUnix: current.completedAtUnix,
-        payloadJson: current.payloadJson,
+        payloadJson: {
+          ...current.payloadJson,
+          if (input.wasteSplit case final split?) 'waste_split': split.toJson(),
+        },
       );
       _testModeProgressBatchesByQr[current.qrPayload] = corrected;
       return corrected;

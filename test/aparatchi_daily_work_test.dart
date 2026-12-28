@@ -513,13 +513,15 @@ void main() {
     AppSession.instance.profile = null;
   });
 
+  for (final split in [false, true]) {
+    final machine = split ? 'apparatus:default:asset-007' : 'apparatus:default:asset-010';
   testWidgets(
-      'waiting WIP pencils open one prefilled editor and require a reason', (
+      'waiting WIP pencils open one prefilled editor and require a reason (split $split)', (
     tester,
   ) async {
     SharedPreferences.setMockInitialValues(const <String, Object>{});
     AppSession.instance.token = 'token';
-    AppSession.instance.profile = const SessionProfile(
+    AppSession.instance.profile = SessionProfile(
       role: UserRole.aparatchi,
       displayName: 'Rezka operatori',
       legalName: '',
@@ -527,14 +529,14 @@ void main() {
       phone: '',
       avatarUrl: '',
       capabilities: ['apparatus.queue.read'],
-      assignedApparatus: ['apparatus:default:asset-010'],
+      assignedApparatus: [machine],
     );
     final day = DateTime(2026, 8, 1);
     final batch = AdminProgressBatch.fromJson({
       'batch_id': 'correction-wip',
       'revision': 3,
       'order_id': 'correction-order',
-      'apparatus': 'apparatus:default:asset-010',
+      'apparatus': machine,
       'produced_qty': 100,
       'uom': 'm',
       'qr_payload': 'CORRECTION-QR',
@@ -544,7 +546,11 @@ void main() {
       'finished_goods_meter': 100,
       'finished_goods_kg': 50,
       'bobina_kg': 5,
-      'diameter': 200,
+      if (!split) 'diameter': 200,
+      if (split) ...{
+        'lamination_print_leftover_rolls': 0,
+        'payload_json': {'waste_split': {'clean_kg': 1.25, 'film_kg': 0}},
+      },
       'started_at_unix':
           day.add(const Duration(hours: 8)).millisecondsSinceEpoch ~/ 1000,
       'completed_at_unix':
@@ -624,7 +630,16 @@ void main() {
     expect(find.text('100'), findsWidgets);
     expect(find.text('50'), findsOneWidget);
     expect(find.text('5'), findsOneWidget);
-    expect(find.text('200'), findsOneWidget);
+    if (split) {
+      expect(find.text('Toza atxot'), findsOneWidget);
+      expect(find.text('Plyonka atxot'), findsOneWidget);
+      expect(find.text('1.25'), findsOneWidget);
+      await tester.enterText(find.byType(TextFormField).at(4), '0');
+      await tester.enterText(find.byType(TextFormField).at(5), '2,75');
+    } else {
+      expect(find.text('200'), findsOneWidget);
+      expect(find.text('Toza atxot'), findsNothing);
+    }
 
     await tester.enterText(find.byType(TextFormField).first, '120');
     await tester.enterText(find.byType(TextFormField).at(2), '808');
@@ -656,6 +671,10 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(submitted, isNotNull);
+    if (split) {
+      expect(submitted!.toJson()['waste_split'], {'clean_kg': 0, 'film_kg': 2.75});
+      expect(submitted!.toJson().containsKey('total_waste'), isFalse);
+    }
     expect(submitted!.expectedRevision, 3);
     expect(submitted!.producedQty, 120);
     expect(submitted!.reason, 'Metraj noto‘g‘ri yozilgan');
@@ -664,6 +683,8 @@ void main() {
     AppSession.instance.token = null;
     AppSession.instance.profile = null;
   });
+
+  }
 
   testWidgets('in-use WIP does not show an edit pencil', (tester) async {
     SharedPreferences.setMockInitialValues(const <String, Object>{});
