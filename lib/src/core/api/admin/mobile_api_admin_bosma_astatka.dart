@@ -12,7 +12,8 @@ extension MobileApiAdminBosmaAstatka on MobileApi {
   Future<Map<String, dynamic>> adminBosmaAstatkaReport({
     required String apparatus,
     required String orderId,
-    required double? totalWaste,
+    WasteSplit? wasteSplit,
+    double? totalWaste,
     double? finishedGoodsMeter,
     double? finishedGoodsKg,
     double? bobinaKg,
@@ -24,9 +25,9 @@ extension MobileApiAdminBosmaAstatka on MobileApi {
     orderId = orderId.trim();
     if (!isCanonicalApparatusId(apparatus) ||
         orderId.isEmpty ||
-        totalWaste == null ||
-        !totalWaste.isFinite ||
-        totalWaste < 0 ||
+        (wasteSplit == null
+            ? totalWaste == null || !totalWaste.isFinite || totalWaste < 0
+            : totalWaste != null || !wasteSplit.valid) ||
         [finishedGoodsMeter, finishedGoodsKg, bobinaKg]
             .any((value) => value != null && (!value.isFinite || value <= 0)) ||
         (returnedPaintItems.isEmpty && returnedPaintImageId.trim().isEmpty)) {
@@ -37,7 +38,7 @@ extension MobileApiAdminBosmaAstatka on MobileApi {
     final body = <String, dynamic>{
       'apparatus': apparatus,
       'order_id': orderId,
-      'total_waste': totalWaste,
+      if (wasteSplit != null) 'waste_split': wasteSplit.toJson() else 'total_waste': totalWaste,
       if (finishedGoodsMeter != null)
         'finished_goods_meter': finishedGoodsMeter,
       if (finishedGoodsKg != null) 'finished_goods_kg': finishedGoodsKg,

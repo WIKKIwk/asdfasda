@@ -286,7 +286,12 @@ class _WasteOperatorScreenState extends State<WasteOperatorScreen> {
     final bin = _snapshot?.bin;
     final cycle = bin?.cycle;
     final pending = _snapshot?.pending ?? const <WasteEntry>[];
-    final pendingKg = pending.fold(0.0, (total, entry) => total + entry.kg);
+    final pendingKg = <String, double>{};
+    for (final entry in pending) {
+      pendingKg[entry.kindLabel] = (pendingKg[entry.kindLabel] ?? 0) + entry.kg;
+    }
+    final pendingLabel = pendingKg.entries.map((e) =>
+        '${e.key} ${wasteKgLabel(e.value)}'.trim()).join(' · ');
     return AppShell(
       title: 'Chiqindi qutisi',
       subtitle: '',
@@ -368,7 +373,7 @@ class _WasteOperatorScreenState extends State<WasteOperatorScreen> {
               child: ListTile(
                 title: const Text('Biriktirilmagan chiqindilar'),
                 subtitle: Text(
-                  '${pending.length} ta qayd · ${wasteKgLabel(pendingKg)}',
+                  '${pending.length} ta qayd · $pendingLabel',
                 ),
                 trailing: bin != null
                     ? TextButton(

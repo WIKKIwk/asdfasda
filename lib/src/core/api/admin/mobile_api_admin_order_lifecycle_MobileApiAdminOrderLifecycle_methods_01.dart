@@ -339,6 +339,7 @@ extension MobileApiAdminOrderLifecycleAstPart01 on MobileApi {
     required String orderId,
     double? laminationPrintLeftoverRolls,
     double? laminationFilmLeftoverRolls,
+    WasteSplit? wasteSplit,
     double? totalWaste,
     double? finishedGoodsMeter,
     double? finishedGoodsKg,
@@ -355,7 +356,7 @@ extension MobileApiAdminOrderLifecycleAstPart01 on MobileApi {
         normalizedOrderId.isEmpty ||
         !isNonNegative(laminationPrintLeftoverRolls) ||
         !isNonNegative(laminationFilmLeftoverRolls) ||
-        !isNonNegative(totalWaste) ||
+        (wasteSplit == null ? !isNonNegative(totalWaste) : totalWaste != null || !wasteSplit.valid) ||
         (finishedGoodsMeter != null && !isPositive(finishedGoodsMeter)) ||
         (finishedGoodsKg != null && !isPositive(finishedGoodsKg)) ||
         (bobinaKg != null && !isPositive(bobinaKg))) {
@@ -400,7 +401,8 @@ extension MobileApiAdminOrderLifecycleAstPart01 on MobileApi {
         toAtUnix: now,
         laminationPrintLeftoverRolls: laminationPrintLeftoverRolls!,
         laminationFilmLeftoverRolls: laminationFilmLeftoverRolls!,
-        totalWaste: totalWaste!,
+        wasteSplit: wasteSplit,
+        totalWaste: totalWaste,
         finishedGoodsMeter: finishedGoodsMeter,
         finishedGoodsKg: finishedGoodsKg,
         bobinaKg: bobinaKg,
@@ -426,7 +428,7 @@ extension MobileApiAdminOrderLifecycleAstPart01 on MobileApi {
           'order_id': normalizedOrderId,
           'lamination_print_leftover_rolls': laminationPrintLeftoverRolls,
           'lamination_film_leftover_rolls': laminationFilmLeftoverRolls,
-          'total_waste': totalWaste,
+          if (wasteSplit != null) 'waste_split': wasteSplit.toJson() else 'total_waste': totalWaste,
           if (finishedGoodsMeter != null)
             'finished_goods_meter': finishedGoodsMeter,
           if (finishedGoodsKg != null) 'finished_goods_kg': finishedGoodsKg,

@@ -337,11 +337,12 @@ class _ApparatusGuide {
             : l10n.productionText('worker.guide.kind.lamination'),
         startChecks: _guideItems(l10n, 'worker.guide.lamination.start', 3),
         pauseSteps: _guideItems(l10n, 'worker.guide.lamination.pause', 3),
-        completionFields: _guideItems(
-          l10n,
-          'worker.guide.lamination.complete',
-          3,
-        ),
+        completionFields: [
+          l10n.productionText(apparatus.usesSplitWaste
+              ? 'worker.guide.lamination.split'
+              : 'worker.guide.lamination.complete.1'),
+          ..._guideItems(l10n, 'worker.guide.lamination.complete', 3).skip(1),
+        ],
       );
     }
     if (operation == 'cut') {

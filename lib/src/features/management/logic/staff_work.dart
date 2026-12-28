@@ -8,6 +8,18 @@ typedef WorkRow = Map<String, dynamic>;
 typedef StaffKey = (String, String);
 typedef MachineKey = (String, String);
 
+const wasteLabels = {
+  'waste': 'Chiqindi',
+  'clean': 'Toza atxot',
+  'film': 'Plyonka atxot',
+};
+
+String wasteField(WorkRow row) => switch (row['waste_kind']) {
+  'clean' => 'clean',
+  'film' => 'film',
+  _ => 'waste',
+};
+
 String _text(Object? v) => v?.toString().trim() ?? '';
 
 StaffKey staffKey(WorkRow person) =>
@@ -43,7 +55,7 @@ class StaffMachineWork {
       return;
     }
     final waste = row['kind'] == 'waste';
-    for (final field in waste ? const ['waste'] : const ['kg', 'meters']) {
+    for (final field in waste ? [wasteField(row)] : const ['kg', 'meters']) {
       final amount = _amount(row[waste ? 'kg' : field]);
       if (amount == null) {
         missing[field] = (missing[field] ?? 0) + 1;
@@ -155,7 +167,7 @@ Uint8List staffWorkCsv(WorkRow person, Iterable<StaffMachineWork> groups) {
         group.key.$2,
         r['machine'],
         r['stamp'],
-        waste ? 'Chiqindi' : 'Ish',
+        waste ? wasteLabels[wasteField(r)] : 'Ish',
         r['order_id'],
         r['item'],
         if (waste) '' else workAmount(r['kg']),

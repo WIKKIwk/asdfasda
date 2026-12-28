@@ -11,6 +11,22 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
+  test('only printing and lamination have clean and film waste', () {
+    SharedPreferences.setMockInitialValues({});
+    for (final (operation, technology, expected) in [
+      ('print', 'rotogravure', true),
+      ('print', 'flexographic', true),
+      ('laminate', 'adhesive_lamination', true),
+      ('laminate', 'flexographic', false),
+      ('glue', 'cold_glue', false),
+      ('cut', 'slitting', false),
+    ]) {
+      final machine = AdminApparatus(
+          name: 'Apparat', operation: operation, technology: technology);
+      expect(machine.usesSplitWaste, expected, reason: '$operation $technology');
+    }
+  });
+
   tearDown(() async {
     await TestModeController.instance.setEnabled(false);
     AppSession.instance.token = null;
@@ -69,7 +85,7 @@ void main() {
     expect(find.textContaining('Rasxot va Astatka'), findsOneWidget);
     expect(
       find.textContaining(
-        'Pauzada Jami chiqindi va kraska astatkasi kiritilmaydi',
+        'Pauzada chiqindi va kraska astatkasi kiritilmaydi',
       ),
       findsOneWidget,
     );
@@ -79,21 +95,21 @@ void main() {
     expect(find.textContaining('Plyonkadan ortgan rulon'), findsWidgets);
     await tester.scrollUntilVisible(
       find.textContaining(
-        'Pauzada Plyonkadan ortgan rulon ham, Jami chiqindi (atxot) ham kiritilmaydi',
+        'Pauzada Plyonkadan ortgan rulon ham, chiqindi ham kiritilmaydi',
       ),
       300,
     );
     expect(
       find.textContaining(
-        'Pauzada Plyonkadan ortgan rulon ham, Jami chiqindi (atxot) ham kiritilmaydi',
+        'Pauzada Plyonkadan ortgan rulon ham, chiqindi ham kiritilmaydi',
       ),
       findsOneWidget,
     );
     await tester.scrollUntilVisible(
-      find.textContaining('order bo‘yicha jami atxot miqdorini'),
+      find.textContaining('plyonkadan ortgan qoldiqlarni'),
       300,
     );
-    expect(find.textContaining('order bo‘yicha jami atxot miqdorini'),
+    expect(find.textContaining('plyonkadan ortgan qoldiqlarni'),
         findsOneWidget);
 
     await tester.scrollUntilVisible(find.text('Rezka'), 300);

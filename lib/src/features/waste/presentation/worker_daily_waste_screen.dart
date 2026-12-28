@@ -117,19 +117,30 @@ class _WorkerDailyWasteScreenState extends State<WorkerDailyWasteScreen> {
   Widget _reportList(BuildContext context, WorkerDailyWaste report) {
     final text = Theme.of(context).textTheme;
     final isMetres = report.unit == 'm';
+    final split = report.entries.any((entry) => entry.kind != null);
+    final quantities = {
+      if (split) ...{
+        'Toza atxot': report.quantityFor('clean'),
+        'Plyonka atxot': report.quantityFor('film'),
+      },
+      if (!split || report.entries.any((entry) => entry.kind == null))
+        (isMetres ? 'Jami astatka' : split ? 'Boshqa chiqindi' : 'Jami chiqindi'):
+            report.quantityFor(null),
+    };
     return RefreshIndicator(
       onRefresh: _reload,
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
         children: [
-          AppSegmentSurfaceCard(
-            child: ListTile(
-              contentPadding: EdgeInsets.zero,
-              title: Text(isMetres ? 'Jami astatka' : 'Jami chiqindi'),
-              trailing: Text(_quantity(report.total, report.unit),
-                  style: text.titleLarge),
+          for (final item in quantities.entries)
+            AppSegmentSurfaceCard(
+              child: ListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(item.key),
+                trailing: Text(_quantity(item.value, report.unit),
+                    style: text.titleLarge),
+              ),
             ),
-          ),
           const SizedBox(height: 8),
           if (report.entries.isEmpty)
             Center(

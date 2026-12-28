@@ -21,6 +21,7 @@ extension MobileApiAdminQueueActionResult on MobileApi {
     double? rezkaBosmaWaste,
     double? rezkaLaminationWaste,
     double? rezkaEdgeWaste,
+    WasteSplit? wasteSplit,
     double? totalWaste,
     double? finishedGoodsKg,
     double? finishedGoodsMeter,
@@ -70,6 +71,9 @@ extension MobileApiAdminQueueActionResult on MobileApi {
         code: 'apparatus_id_invalid',
         message: 'Canonical apparatus ID noto‘g‘ri',
       );
+    }
+    if (wasteSplit != null && (totalWaste != null || !wasteSplit.valid)) {
+      throw const MobileApiException(code: 'progress_input_invalid', message: '');
     }
     final trimmedIssueNote = issueNote.trim();
     if (freezeWithIssue && trimmedIssueNote.isEmpty) {
@@ -138,6 +142,7 @@ extension MobileApiAdminQueueActionResult on MobileApi {
         rezkaBosmaWaste: rezkaBosmaWaste,
         rezkaLaminationWaste: rezkaLaminationWaste,
         rezkaEdgeWaste: rezkaEdgeWaste,
+        wasteSplit: wasteSplit,
         totalWaste: totalWaste,
         finishedGoodsKg: finishedGoodsKg,
         finishedGoodsMeter: finishedGoodsMeter,
@@ -199,6 +204,7 @@ extension MobileApiAdminQueueActionResult on MobileApi {
       rezkaBosmaWaste: rezkaBosmaWaste,
       rezkaLaminationWaste: rezkaLaminationWaste,
       rezkaEdgeWaste: rezkaEdgeWaste,
+      wasteSplit: wasteSplit,
       totalWaste: totalWaste,
       finishedGoodsKg: finishedGoodsKg,
       finishedGoodsMeter: finishedGoodsMeter,

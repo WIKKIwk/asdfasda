@@ -479,6 +479,16 @@ List<ProgressQrPassportLine> _metricLines(
         _passportText(l10n, 'worker.qr.passport.edge_waste', 'Chet chiqindisi'),
         progressQrReadableQuantity(batch.rezkaEdgeWaste!, 'kg'),
       ),
+    if (batch.wasteSplit case final split?) ...[
+      ProgressQrPassportLine(
+        _passportText(l10n, 'worker.daily.field.clean_waste', 'Toza atxot'),
+        progressQrReadableQuantity(split.cleanKg, 'kg'),
+      ),
+      ProgressQrPassportLine(
+        _passportText(l10n, 'worker.daily.field.film_waste', 'Plyonka atxot'),
+        progressQrReadableQuantity(split.filmKg, 'kg'),
+      ),
+    ],
     if (batch.totalWaste != null)
       ProgressQrPassportLine(
         _passportText(l10n, 'worker.progress.qty.waste', 'Jami chiqindi'),

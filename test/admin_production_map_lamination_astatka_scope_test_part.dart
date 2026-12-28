@@ -35,7 +35,8 @@ Future<void> _withEmptyLaminationAstatkaSources(
         expect(command['apparatus'], apparatus);
         expect(command['session_id'], sessionId);
         expect(command['request_id'], isNotEmpty);
-        expect(command['total_waste'], waste);
+        expect(command.containsKey('total_waste'), isFalse);
+        expect(command['waste_split'], {'clean_kg': waste, 'film_kg': 0});
         expect(command['finished_goods_meter'], sessionStatus == 'active' ? 0 : null);
         expect(command['finished_goods_kg'], sessionStatus == 'active' ? 0 : null);
         expect(command.containsKey('action'), isFalse,
@@ -187,7 +188,8 @@ void _registerLaminationAstatkaScopeTests() {
             'worker.daily.field.roll': '1',
             'worker.daily.field.print_leftover': scenario.quantity,
             'worker.daily.field.film_leftover': scenario.quantity,
-            'worker.daily.field.total_waste': scenario.quantity,
+            'worker.daily.field.clean_waste': scenario.quantity,
+            'worker.daily.field.film_waste': '3.25',
             'worker.daily.field.length': '100',
             'worker.daily.field.weight': '10',
           }.entries) {
@@ -211,8 +213,9 @@ void _registerLaminationAstatkaScopeTests() {
               double.parse(scenario.quantity));
           expect(submissions.single['lamination_film_leftover_rolls'],
               double.parse(scenario.quantity));
-          expect(submissions.single['total_waste'],
-              double.parse(scenario.quantity));
+          expect(submissions.single.containsKey('total_waste'), isFalse);
+          expect(submissions.single['waste_split'],
+              {'clean_kg': double.parse(scenario.quantity), 'film_kg': 3.25});
           expect(submissions.single['session_id'], 'existing-0335-session');
           expect(submissions.single['request_id'], isNotEmpty);
         } else {
@@ -455,7 +458,7 @@ void _registerLaminationAstatkaScopeTests() {
               find.widgetWithText(
                   TextFormField,
                   AppLocalizations(const Locale('uz'))
-                      .productionText('worker.daily.field.total_waste')),
+                      .productionText('worker.daily.field.clean_waste')),
               findsOneWidget);
         }
         expect(snapshotReads, needsSnapshot ? 1 : 0);
@@ -793,7 +796,8 @@ void _registerLaminationLabelPolicyTests() {
           'worker.daily.field.roll': '1',
           'worker.daily.field.print_leftover': scenario.zero ? '0' : '20.125',
           'worker.daily.field.film_leftover': scenario.zero ? '0' : '20.125',
-          'worker.daily.field.total_waste': '0',
+          'worker.daily.field.clean_waste': '0',
+          'worker.daily.field.film_waste': '0',
           'worker.daily.field.length': '100',
           'worker.daily.field.weight': '10',
         }.entries) {

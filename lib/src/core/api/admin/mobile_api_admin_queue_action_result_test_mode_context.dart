@@ -20,6 +20,7 @@ class _TestModeQueueActionContext {
     required this.rezkaBosmaWaste,
     required this.rezkaLaminationWaste,
     required this.rezkaEdgeWaste,
+    required this.wasteSplit,
     required this.totalWaste,
     required this.finishedGoodsKg,
     required this.finishedGoodsMeter,
@@ -104,6 +105,7 @@ class _TestModeQueueActionContext {
   final dynamic rezkaBosmaWaste;
   final dynamic rezkaLaminationWaste;
   final dynamic rezkaEdgeWaste;
+  final WasteSplit? wasteSplit;
   final dynamic totalWaste;
   final dynamic finishedGoodsKg;
   final dynamic finishedGoodsMeter;

@@ -49,6 +49,7 @@ class _ProgressQtyInput {
     this.rezkaBosmaWaste,
     this.rezkaLaminationWaste,
     this.rezkaEdgeWaste,
+    this.wasteSplit,
     this.totalWaste,
     this.finishedGoodsKg,
     this.finishedGoodsMeter,
@@ -72,6 +73,7 @@ class _ProgressQtyInput {
   final double? rezkaBosmaWaste;
   final double? rezkaLaminationWaste;
   final double? rezkaEdgeWaste;
+  final WasteSplit? wasteSplit;
   final double? totalWaste;
   final double? finishedGoodsKg;
   final double? finishedGoodsMeter;
@@ -91,6 +93,7 @@ Future<_ProgressQtyInput?> _showProgressQtyDialog(
   String action, {
   required ProductionMapSaved order,
   required String apparatus,
+  required bool splitWaste,
   required bool isBosma,
   required bool isLaminatsiya,
   required bool isRezka,
@@ -130,6 +133,7 @@ Future<_ProgressQtyInput?> _showProgressQtyDialog(
       order: order,
       apparatus: apparatus,
       apparatusCatalog: apparatusCatalog,
+      splitWaste: splitWaste,
       isBosma: isBosma,
       isLaminatsiya: isLaminatsiya,
       isRezka: isRezka,
@@ -185,6 +189,8 @@ Future<_ProgressQtyInput?> _showProgressQtyDialogForApparatus(
     order: order,
     apparatus: apparatusId,
     apparatusCatalog: apparatusCatalog,
+    splitWaste: apparatus?.usesSplitWaste == true &&
+        !productionMapUsesFlexoLak(order.map, apparatusId),
     isBosma: operation == 'print',
     isLaminatsiya: apparatus?.usesLaminationWorkflow ?? false,
     isRezka: operation == 'cut',
@@ -229,6 +235,7 @@ class _ProgressQtyDialog extends StatefulWidget {
     required this.order,
     required this.apparatus,
     this.apparatusCatalog = const [],
+    required this.splitWaste,
     required this.isBosma,
     required this.isLaminatsiya,
     required this.isRezka,
@@ -253,6 +260,7 @@ class _ProgressQtyDialog extends StatefulWidget {
   final ProductionMapSaved order;
   final String apparatus;
   final List<AdminApparatus> apparatusCatalog;
+  final bool splitWaste;
   final bool isBosma;
   final bool isLaminatsiya;
   final bool isRezka;
@@ -289,6 +297,8 @@ class _ProgressQtyDialogState extends State<_ProgressQtyDialog> {
   final _rezkaBosmaWasteController = TextEditingController();
   final _rezkaLaminationWasteController = TextEditingController();
   final _rezkaEdgeWasteController = TextEditingController();
+  final _cleanWaste = TextEditingController();
+  final _filmWaste = TextEditingController();
   final _wasteController = TextEditingController();
   final _descriptionController = TextEditingController();
   final _formKey = GlobalKey<FormState>();
@@ -416,6 +426,8 @@ class _ProgressQtyDialogState extends State<_ProgressQtyDialog> {
   @override
   void dispose() {
     _descriptionController.dispose();
+    _cleanWaste.dispose();
+    _filmWaste.dispose();
     _wasteController.dispose();
     _rezkaEdgeWasteController.dispose();
     _rezkaLaminationWasteController.dispose();
@@ -715,6 +727,8 @@ class _ProgressQtyDialogState extends State<_ProgressQtyDialog> {
       _rezkaLaminationWasteController,
       _rezkaEdgeWasteController,
       _wasteController,
+      _cleanWaste,
+      _filmWaste,
       for (final frame in _rezkaFrameControllers) ...[
         frame.meter,
         frame.kg,
@@ -847,9 +861,19 @@ class _ProgressQtyDialogState extends State<_ProgressQtyDialog> {
         _parseQty(_rezkaLaminationWasteController.text);
     final rezkaEdgeWaste = _parseQty(_rezkaEdgeWasteController.text);
     final totalWaste = _parseQty(_wasteController.text);
+    WasteSplit? wasteSplit;
+    if (widget.splitWaste && (_requiresFullCompletionReport ||
+        _isAstatkaReport || _isWorkerHandoff)) {
+      final clean = _parseQty(_cleanWaste.text);
+      final film = _parseQty(_filmWaste.text);
+      if (clean == null || film == null) return;
+      wasteSplit = WasteSplit(clean, film);
+      if (!wasteSplit.valid) return;
+    }
     if (_isBosmaClosingReport) {
       if (!formValid) return;
       Navigator.of(context).pop(_ProgressQtyInput(
+        wasteSplit: wasteSplit,
         totalWaste: totalWaste,
         returnedPaintItems: returnedPaintItems,
         returnedPaintImageId: returnedPaintImageId,
@@ -922,10 +946,12 @@ class _ProgressQtyDialogState extends State<_ProgressQtyDialog> {
         rezkaLaminationWaste > 0;
     final hasRezkaEdgeWaste =
         rezkaEdgeWaste != null && rezkaEdgeWaste.isFinite && rezkaEdgeWaste > 0;
-    final hasWaste = totalWaste != null &&
-        totalWaste.isFinite &&
-        (totalWaste > 0 ||
-            ((_requiresRezkaTotalWasteOnlyReport || _isFlexoLak) && totalWaste == 0));
+    final hasWaste = wasteSplit != null ||
+        totalWaste != null &&
+            totalWaste.isFinite &&
+            (totalWaste > 0 ||
+                ((_requiresRezkaTotalWasteOnlyReport || _isFlexoLak) &&
+                    totalWaste == 0));
     if (_isAstatkaReport) {
       if (!formValid) {
         _revealDescriptionField();
@@ -953,6 +979,7 @@ class _ProgressQtyDialogState extends State<_ProgressQtyDialog> {
                   : null,
           laminationPrintLeftoverRolls: printLeftoverRolls,
           laminationFilmLeftoverRolls: filmLeftoverRolls,
+          wasteSplit: wasteSplit,
           totalWaste: totalWaste,
           description: _descriptionController.text.trim(),
         ));
@@ -976,6 +1003,7 @@ class _ProgressQtyDialogState extends State<_ProgressQtyDialog> {
           returnedPaintImageId: widget.isBosma ? returnedPaintImageId : '',
           laminationPrintLeftoverRolls: printLeftoverRolls,
           laminationFilmLeftoverRolls: filmLeftoverRolls,
+          wasteSplit: wasteSplit,
           totalWaste: totalWaste,
           description: _descriptionController.text.trim(),
         ),
@@ -989,6 +1017,7 @@ class _ProgressQtyDialogState extends State<_ProgressQtyDialog> {
           bobinaKg: bobinaKg,
           laminationPrintLeftoverRolls: printLeftoverRolls,
           laminationFilmLeftoverRolls: filmLeftoverRolls,
+          wasteSplit: wasteSplit,
           totalWaste: totalWaste,
           description: _descriptionController.text.trim(),
         ),
@@ -1020,7 +1049,8 @@ class _ProgressQtyDialogState extends State<_ProgressQtyDialog> {
                     filmLeftoverRolls >= 0
                 : hasPrintLeftover || hasFilmLeftover) &&
             (_integratedLaminationAstatka
-                ? totalWaste != null && totalWaste.isFinite && totalWaste >= 0
+                ? wasteSplit != null ||
+                    totalWaste != null && totalWaste.isFinite && totalWaste >= 0
                 : hasWaste) &&
             hasMeter &&
             hasKg &&
@@ -1062,6 +1092,7 @@ class _ProgressQtyDialogState extends State<_ProgressQtyDialog> {
           finishedGoodsKg: kgQty,
           bobinaKg: bobinaKg,
           returnInkKg: _isComplete ? returnInkKg : null,
+          wasteSplit: wasteSplit,
           totalWaste: _isComplete ? totalWaste : null,
           returnedPaintItems: returnedPaintItems,
           returnedPaintImageId: returnedPaintImageId,
@@ -1130,6 +1161,7 @@ class _ProgressQtyDialogState extends State<_ProgressQtyDialog> {
           bobinaKg: bobinaKg,
           laminationPrintLeftoverRolls: _isComplete ? printLeftoverRolls : null,
           laminationFilmLeftoverRolls: _isComplete ? filmLeftoverRolls : null,
+          wasteSplit: wasteSplit,
           totalWaste: _isComplete ? totalWaste : null,
           returnedPaintItems: returnedPaintItems,
           returnedPaintImageId: returnedPaintImageId,
@@ -1437,6 +1469,26 @@ class _ProgressQtyDialogState extends State<_ProgressQtyDialog> {
             isRezka: widget.isRezka,
             stageNodeId: widget.stageNodeId,
           ));
+
+  List<Widget> _splitWasteFields() => [
+    for (final (controller, key) in [
+      (_cleanWaste, 'worker.daily.field.clean_waste'),
+      (_filmWaste, 'worker.daily.field.film_waste'),
+    ]) ...[
+      _qtyField(
+        controller: controller,
+        label: context.l10n.productionText(key),
+        error: context.l10n.productionText(
+          'worker.daily.required_field',
+          values: {'label': context.l10n.productionText(key)},
+        ),
+        suffix: 'kg',
+        requiredField: true,
+        allowZero: true,
+      ),
+      const SizedBox(height: 10),
+    ],
+  ];
 
   Widget _buildContent(BuildContext context) {
     final theme = Theme.of(context);
@@ -1828,32 +1880,36 @@ class _ProgressQtyDialogState extends State<_ProgressQtyDialog> {
                               'worker.progress.qty.waste',
                             ),
                           ),
-                          _qtyField(
-                            controller: _wasteController,
-                            label: context.l10n.productionText(
-                              'worker.daily.field.total_waste',
+                          if (widget.splitWaste)
+                            ..._splitWasteFields()
+                          else ...[
+                            _qtyField(
+                              controller: _wasteController,
+                              label: context.l10n.productionText(
+                                'worker.daily.field.total_waste',
+                              ),
+                              error: context.l10n.productionText(
+                                'worker.daily.required_field',
+                                values: {
+                                  'label': context.l10n.productionText(
+                                    'worker.daily.field.total_waste',
+                                  ),
+                                },
+                              ),
+                              suffix: context.l10n.productionText(
+                                'worker.progress.qty.unit.kg',
+                              ),
+                              requiredField: (_isWorkerHandoff ||
+                                      _isAstatkaReport ||
+                                      _integratedLaminationAstatka || _isFlexoLak)
+                                  ? true
+                                  : null,
+                              allowZero: _isWorkerHandoff ||
+                                  _isAstatkaReport ||
+                                  _integratedLaminationAstatka || _isFlexoLak,
                             ),
-                            error: context.l10n.productionText(
-                              'worker.daily.required_field',
-                              values: {
-                                'label': context.l10n.productionText(
-                                  'worker.daily.field.total_waste',
-                                ),
-                              },
-                            ),
-                            suffix: context.l10n.productionText(
-                              'worker.progress.qty.unit.kg',
-                            ),
-                            requiredField: (_isWorkerHandoff ||
-                                    _isAstatkaReport ||
-                                    _integratedLaminationAstatka || _isFlexoLak)
-                                ? true
-                                : null,
-                            allowZero: _isWorkerHandoff ||
-                                _isAstatkaReport ||
-                                _integratedLaminationAstatka || _isFlexoLak,
-                          ),
-                          const SizedBox(height: 10),
+                            const SizedBox(height: 10),
+                          ],
                         ],
                         if (_showRezkaFrameInputs) ...[
                           _progressQtySectionLabel(
@@ -1998,30 +2054,7 @@ class _ProgressQtyDialogState extends State<_ProgressQtyDialog> {
                               'worker.progress.qty.returned_paint_and_waste',
                             ),
                           ),
-                          _qtyField(
-                            controller: _wasteController,
-                            requiredField:
-                                (_isBosmaClosingReport || _isAstatkaReport)
-                                    ? true
-                                    : null,
-                            allowZero:
-                                _isBosmaClosingReport || _isAstatkaReport,
-                            label: context.l10n.productionText(
-                              'worker.daily.field.total_waste',
-                            ),
-                            error: context.l10n.productionText(
-                              'worker.daily.required_field',
-                              values: {
-                                'label': context.l10n.productionText(
-                                  'worker.daily.field.total_waste',
-                                ),
-                              },
-                            ),
-                            suffix: context.l10n.productionText(
-                              'worker.progress.qty.unit.kg',
-                            ),
-                          ),
-                          const SizedBox(height: 10),
+                          ..._splitWasteFields(),
                           OutlinedButton(
                             onPressed: _openReturnedPaintSheet,
                             style: OutlinedButton.styleFrom(

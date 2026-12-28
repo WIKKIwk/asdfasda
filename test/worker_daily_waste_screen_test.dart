@@ -16,10 +16,11 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   for (final (role, unit, totalLabel, quantity, reference) in [
+    (UserRole.aparatchi, 'kg', 'Toza atxot', 8.5, 'split'),
     (UserRole.aparatchi, 'kg', 'Jami chiqindi', 8.5, 'zakaz-0126'),
     (UserRole.tayyorlovIshchisi, 'm', 'Jami astatka', 120.0, 'Rulon #3'),
   ]) {
-    testWidgets('daily waste for ${role.name}', (tester) async {
+    testWidgets('daily waste for ${role.name} $reference', (tester) async {
       SharedPreferences.setMockInitialValues({});
       await TestModeController.instance.setEnabled(false);
       final session = AppSession.instance
@@ -59,6 +60,12 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.text('Kunlik chiqindi'), findsOneWidget);
         expect(find.text(totalLabel), findsOneWidget);
+        if (reference == 'split') {
+          expect(find.text('Plyonka atxot'), findsOneWidget);
+          expect(find.text('2.5 kg'), findsNWidgets(2));
+          expect(find.text('11 kg'), findsNothing);
+          expect(find.text('Jami chiqindi'), findsNothing);
+        }
         expect(find.text(reference), findsOneWidget);
         expect(find.text('13:00 · Hisobot'), findsOneWidget);
         expect(
@@ -76,6 +83,7 @@ void main() {
                     'unit': unit,
                     'entries': [
                       {
+                        if (reference == 'split') 'waste_kind': 'clean',
                         'reference': reference,
                         'detail': null,
                         'reason': 'Hisobot',
@@ -84,6 +92,9 @@ void main() {
                                 .millisecondsSinceEpoch ~/
                             1000,
                       },
+                      if (reference == 'split')
+                        {'waste_kind': 'film', 'reference': 'other', 'reason': 'Plyonka',
+                         'quantity': 2.5, 'recorded_at': 0},
                     ],
                   }),
                   200,

@@ -52,9 +52,9 @@ class WasteCycleDetails extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final receipt = cycle.receipt;
-    final declaredByWorker = <(String, String), double>{};
+    final declaredByWorker = <(String, String, String), double>{};
     for (final entry in cycle.entries) {
-      final key = (entry.actorRef, entry.actorName);
+      final key = (entry.actorRef, entry.actorName, entry.kindLabel);
       declaredByWorker.update(key, (total) => total + entry.kg,
           ifAbsent: () => entry.kg);
     }
@@ -118,6 +118,7 @@ class WasteCycleDetails extends StatelessWidget {
             ListTile(
               dense: true,
               title: Text(total.key.$2.isEmpty ? 'Ishchi' : total.key.$2),
+              subtitle: total.key.$3.isEmpty ? null : Text(total.key.$3),
               trailing: Text(wasteKgLabel(total.value)),
             ),
           const Divider(),

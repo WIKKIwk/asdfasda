@@ -112,11 +112,11 @@ const _productionTranslationsPart10 = {
   },
   'worker.guide.print.pause.2': {
     'uz':
-        'Rulon almashganda Metraj (metr) va Og‘irlik (kg) maydonlarini hozirgi real qiymat bilan to‘ldiring. Pauzada Jami chiqindi va kraska astatkasi kiritilmaydi. 0 qabul qilinmaydi.',
+        'Rulon almashganda Metraj (metr) va Og‘irlik (kg) maydonlarini hozirgi real qiymat bilan to‘ldiring. Pauzada chiqindi va kraska astatkasi kiritilmaydi. 0 qabul qilinmaydi.',
     'en':
-        'When changing a roll, enter the current Length (m) and Weight (kg). Total waste and ink remainder are not entered during a pause; zero is not accepted.',
+        'When changing a roll, enter the current Length (m) and Weight (kg). Waste and ink remainder are not entered during a pause; zero is not accepted.',
     'ru':
-        'При смене рулона укажите текущие метраж (м) и вес (кг). Во время паузы общие отходы и остаток краски не вводятся; ноль не принимается.',
+        'При смене рулона укажите текущие метраж (м) и вес (кг). Во время паузы отходы и остаток краски не вводятся; ноль не принимается.',
   },
   'worker.guide.print.pause.3': {
     'uz':
@@ -128,11 +128,11 @@ const _productionTranslationsPart10 = {
   },
   'worker.guide.print.complete.1': {
     'uz':
-        'Barcha rulonlar tugagach, oxirgi rulonda Tugatish tugmasini bosing. Order bo‘yicha jami chiqindini (Jami chiqindi), Metraj va Og‘irlikni bir marta kiriting.',
+        'Barcha rulonlar tugagach, oxirgi rulonda Tugatish tugmasini bosing. Metraj va Og‘irlikni kiriting. Toza atxot va Plyonka atxotni kg da alohida yozing. Chiqmagan turiga 0 kiriting.',
     'en':
-        'After all rolls are finished, tap Complete on the last roll. Enter the order total waste, Length, and Weight once.',
+        'After all rolls are finished, tap Complete on the last roll. Enter length and weight. Record clean waste and film waste separately in kg. Enter 0 for either type if none.',
     'ru':
-        'После завершения всех рулонов нажмите «Завершить» на последнем. Один раз укажите общие отходы заказа, метраж и вес.',
+        'После завершения всех рулонов нажмите «Завершить» на последнем. Укажите метраж и вес. Введите чистые отходы и отходы плёнки отдельно в кг. Если отходов одного вида нет, укажите 0.',
   },
   'worker.guide.print.complete.2': {
     'uz':
@@ -181,9 +181,9 @@ const _productionTranslationsPart10 = {
   },
   'worker.guide.lamination.pause.2': {
     'uz':
-        'Metraj (metr) va Og‘irlik (kg) maydonlarini hozirgi real qiymat bilan to‘ldiring. Pauzada Plyonkadan ortgan rulon ham, Jami chiqindi (atxot) ham kiritilmaydi. 0 qabul qilinmaydi.',
+        'Metraj (metr) va Og‘irlik (kg) maydonlarini hozirgi real qiymat bilan to‘ldiring. Pauzada Plyonkadan ortgan rulon ham, chiqindi ham kiritilmaydi. 0 qabul qilinmaydi.',
     'en':
-        'Enter the current Length (m) and Weight (kg). Film leftovers and Total waste are not entered during a pause; zero is not accepted.',
+        'Enter the current Length (m) and Weight (kg). Film leftovers and waste are not entered during a pause; zero is not accepted.',
     'ru':
         'Укажите текущие метраж (м) и вес (кг). Во время паузы остаток пленки и общие отходы не вводятся; ноль не принимается.',
   },
@@ -194,6 +194,11 @@ const _productionTranslationsPart10 = {
         'Select the work printer after confirming. The pause is not sent without a printer.',
     'ru':
         'После подтверждения выберите рабочий принтер. Без принтера пауза не отправляется.',
+  },
+  'worker.guide.lamination.split': {
+    'uz': 'Oxirgi rulonda Tugatish tugmasini bosing. Bosmadan va plyonkadan ortgan qoldiqlarni, Metraj va Og‘irlikni kiriting. Toza atxot va Plyonka atxotni kg da alohida yozing. Chiqmagan turiga 0 kiriting.',
+    'en': 'Tap Complete on the last roll. Enter the print and film remainders, length and weight. Record clean waste and film waste separately in kg. Enter 0 for either type if none.',
+    'ru': 'На последнем рулоне нажмите «Завершить». Укажите остатки печати и плёнки, метраж и вес. Введите чистые отходы и отходы плёнки отдельно в кг. Если отходов одного вида нет, укажите 0.',
   },
   'worker.guide.lamination.complete.1': {
     'uz':

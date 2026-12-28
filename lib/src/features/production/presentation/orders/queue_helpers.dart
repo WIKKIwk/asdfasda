@@ -132,6 +132,7 @@ Future<AdminApparatusQueueActionResult> _submitAdminApparatusQueueAction(
     rezkaBosmaWaste: request.rezkaBosmaWaste,
     rezkaLaminationWaste: request.rezkaLaminationWaste,
     rezkaEdgeWaste: request.rezkaEdgeWaste,
+    wasteSplit: request.wasteSplit,
     totalWaste: request.totalWaste,
     finishedGoodsKg: request.finishedGoodsKg,
     finishedGoodsMeter: request.finishedGoodsMeter,

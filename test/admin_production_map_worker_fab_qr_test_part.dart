@@ -319,13 +319,14 @@ void _registerWorkerFabQrTests() {
           for (final field in [
             'worker.daily.field.print_leftover',
             'worker.daily.field.film_leftover',
-            'worker.daily.field.total_waste'
+            'worker.daily.field.clean_waste',
+            'worker.daily.field.film_waste'
           ]) {
             final input =
                 find.widgetWithText(TextFormField, l10n.productionText(field));
             await tester.ensureVisible(input);
             await tester.enterText(
-                input, field == 'worker.daily.field.total_waste' ? '1' : '0');
+                input, field == 'worker.daily.field.clean_waste' ? '1' : '0');
           }
           final confirm = find.widgetWithText(FilledButton, 'Tasdiqlash');
           await tester.ensureVisible(confirm);

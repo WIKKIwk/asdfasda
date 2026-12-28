@@ -210,7 +210,7 @@ void _registerAdminProductionMapTestScreenCases16() {
       await tester.tap(find.text('Tasdiqlash'));
       await tester.pumpAndSettle();
       expect(mobileApiTestModeBosmaAstatkaReports(), isEmpty);
-      for (final entry in {'Jami chiqindi': '0'}.entries) {
+      for (final entry in {'Toza atxot': '0', 'Plyonka atxot': '2,5'}.entries) {
         final field = find.widgetWithText(TextFormField, entry.key);
         await tester.ensureVisible(field);
         await tester.enterText(field, entry.value);
@@ -236,7 +236,8 @@ void _registerAdminProductionMapTestScreenCases16() {
         return;
       }
       expect(reports, hasLength(1));
-      expect(reports.single['total_waste'], 0);
+      expect(reports.single, isNot(contains('total_waste')));
+      expect(reports.single['waste_split'], {'clean_kg': 0, 'film_kg': 2.5});
       expect(reports.single['returned_paint_items'], hasLength(2));
       for (final field in ['finished_goods_meter', 'finished_goods_kg', 'bobina_kg']) {
         expect(reports.single.containsKey(field), isFalse, reason: field);
@@ -353,7 +354,9 @@ void _registerAdminProductionMapTestScreenCases16() {
       await tester.pumpAndSettle();
       await tester.tap(find.widgetWithText(FilledButton, 'Ishimni tugatish'));
       await tester.pumpAndSettle();
-      expect(find.widgetWithText(TextFormField, 'Jami chiqindi'), findsOneWidget);
+      expect(find.widgetWithText(TextFormField, 'Jami chiqindi'), findsNothing);
+      expect(find.widgetWithText(TextFormField, 'Toza atxot'), findsOneWidget);
+      expect(find.widgetWithText(TextFormField, 'Plyonka atxot'), findsOneWidget);
       for (final field in ['Babina', 'Metraj', 'Og‘irlik']) {
         expect(find.widgetWithText(TextFormField, field), closingOnly ? findsNothing : findsOneWidget);
       }
@@ -361,7 +364,9 @@ void _registerAdminProductionMapTestScreenCases16() {
       if (closingOnly) {
         await tester.tap(find.text('Tasdiqlash'));
         await tester.pumpAndSettle();
-        expect(find.widgetWithText(TextFormField, 'Jami chiqindi'), findsOneWidget);
+        expect(find.widgetWithText(TextFormField, 'Jami chiqindi'), findsNothing);
+        expect(find.widgetWithText(TextFormField, 'Toza atxot'), findsOneWidget);
+        expect(find.widgetWithText(TextFormField, 'Plyonka atxot'), findsOneWidget);
         expect(find.widgetWithText(TextFormField, 'Metraj'), findsNothing);
       }
       await tester.pumpWidget(const SizedBox.shrink());
@@ -467,7 +472,9 @@ void _registerAdminProductionMapTestScreenCases16() {
           await tester.pumpAndSettle();
           expect(find.text('Bosmadan ortgan rulon'), findsOneWidget);
           expect(find.text('Plyonkadan ortgan rulon'), findsOneWidget);
-          expect(find.text('Jami chiqindi'), findsOneWidget);
+          expect(find.text('Jami chiqindi'), coldGlue ? findsOneWidget : findsNothing);
+          expect(find.text('Toza atxot'), coldGlue ? findsNothing : findsOneWidget);
+          expect(find.text('Plyonka atxot'), coldGlue ? findsNothing : findsOneWidget);
           expect(find.text('Astatka hisobotini topshirish'), findsOneWidget);
           const outputFields = ['Babina', 'Metraj', 'Og‘irlik'];
           for (final label in outputFields) {
@@ -478,13 +485,13 @@ void _registerAdminProductionMapTestScreenCases16() {
           final confirm = find.widgetWithText(FilledButton, 'Tasdiqlash');
           await tester.tap(confirm);
           await tester.pumpAndSettle();
-          expect(find.widgetWithText(TextFormField, 'Jami chiqindi'),
+          expect(find.widgetWithText(TextFormField, coldGlue ? 'Jami chiqindi' : 'Toza atxot'),
               findsOneWidget);
           for (final label in [
             if (!coldGlue) ...outputFields,
             'Bosmadan ortgan rulon',
             'Plyonkadan ortgan rulon',
-            'Jami chiqindi',
+            if (coldGlue) 'Jami chiqindi' else ...['Toza atxot', 'Plyonka atxot'],
           ]) {
             final input = find.widgetWithText(TextFormField, label);
             await tester.ensureVisible(input);

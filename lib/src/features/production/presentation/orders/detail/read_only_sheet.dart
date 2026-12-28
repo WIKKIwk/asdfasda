@@ -2898,6 +2898,7 @@ class _ReadOnlyOrderDetailSheetState extends State<_ReadOnlyOrderDetailSheet>
           await MobileApi.instance.adminBosmaAstatkaReport(
             apparatus: station,
             orderId: orderId,
+            wasteSplit: input.wasteSplit,
             totalWaste: input.totalWaste,
             returnedPaintItems: input.returnedPaintItems,
             returnedPaintImageId: input.returnedPaintImageId,
@@ -2914,6 +2915,7 @@ class _ReadOnlyOrderDetailSheetState extends State<_ReadOnlyOrderDetailSheet>
             orderId: orderId,
             laminationPrintLeftoverRolls: input.laminationPrintLeftoverRolls,
             laminationFilmLeftoverRolls: input.laminationFilmLeftoverRolls,
+            wasteSplit: input.wasteSplit,
             totalWaste: input.totalWaste,
             description: input.description,
           );

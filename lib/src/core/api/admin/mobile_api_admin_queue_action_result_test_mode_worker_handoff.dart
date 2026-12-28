@@ -17,7 +17,7 @@ if (!isLaminatsiya ||
         final handoffMetricsReady =
             isNonNegative(laminationPrintLeftoverRolls) &&
                 isNonNegative(laminationFilmLeftoverRolls) &&
-                isNonNegative(totalWaste);
+                (wasteSplit != null || isNonNegative(totalWaste));
         if (workerHandoff && !handoffMetricsReady) {
           throw const MobileApiException(
             code: 'laminatsiya_completion_metrics_required',
@@ -80,7 +80,7 @@ if (!isLaminatsiya ||
                   'lamination_print_leftover_rolls':
                       laminationPrintLeftoverRolls,
                   'lamination_film_leftover_rolls': laminationFilmLeftoverRolls,
-                  'total_waste': totalWaste,
+                  if (wasteSplit != null) 'waste_split': wasteSplit!.toJson() else 'total_waste': totalWaste,
                   if (bobinaKg != null) 'bobina_kg': bobinaKg,
                 },
               );

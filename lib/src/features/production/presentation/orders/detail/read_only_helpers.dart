@@ -270,6 +270,7 @@ _ReadOnlyQueueActionRequest _readOnlyQueueActionRequest({
     rezkaBosmaWaste: progressInput?.rezkaBosmaWaste,
     rezkaLaminationWaste: progressInput?.rezkaLaminationWaste,
     rezkaEdgeWaste: progressInput?.rezkaEdgeWaste,
+    wasteSplit: progressInput?.wasteSplit,
     totalWaste: progressInput?.totalWaste,
     finishedGoodsKg: progressInput?.finishedGoodsKg,
     finishedGoodsMeter: progressInput?.finishedGoodsMeter,

@@ -13,14 +13,14 @@ if (current != ApparatusQueueOrderState.inProgress) {
             returnedPaintImageId.trim().isNotEmpty;
         final hasCompleteMetrics =
             (returnInkKg != null || hasReturnedPaintReport) &&
-                totalWaste != null &&
+                (wasteSplit != null || totalWaste != null) &&
                 finishedGoodsKg != null &&
                 finishedGoodsMeter != null;
         final hasLaminatsiyaCompleteMetrics = allowPartialStationCompletion
             ? isPositive(finishedGoodsKg) && isPositive(finishedGoodsMeter)
             : (laminationPrintLeftoverRolls != null ||
                     laminationFilmLeftoverRolls != null) &&
-                isPositive(totalWaste) &&
+                (wasteSplit != null || isPositive(totalWaste)) &&
                 isPositive(finishedGoodsKg) &&
                 isPositive(finishedGoodsMeter);
         final zeroMetricCodes = <String>[
@@ -153,6 +153,7 @@ if (current != ApparatusQueueOrderState.inProgress) {
                   rezkaBosmaWaste: rezkaBosmaWaste,
                   rezkaLaminationWaste: rezkaLaminationWaste,
                   rezkaEdgeWaste: rezkaEdgeWaste,
+                  payloadJson: {if (wasteSplit != null) 'waste_split': wasteSplit!.toJson()},
                   totalWaste: totalWaste,
                   finishedGoodsKg: finishedGoodsKg,
                   finishedGoodsMeter: finishedGoodsMeter,

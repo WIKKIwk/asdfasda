@@ -55,7 +55,9 @@ void _registerWorkerNoticeTests() {
       // A finished local execution can report while its scheduling state is
       // pending, including when upstream has not closed yet.
       expect(find.text('Astatka hisobotini topshirish'), findsOneWidget);
-      expect(find.widgetWithText(TextFormField, 'Jami chiqindi'), findsOneWidget);
+      expect(find.widgetWithText(TextFormField, 'Jami chiqindi'), findsNothing);
+      expect(find.widgetWithText(TextFormField, 'Toza atxot'), findsOneWidget);
+      expect(find.widgetWithText(TextFormField, 'Plyonka atxot'), findsOneWidget);
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);

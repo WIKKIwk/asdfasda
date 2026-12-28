@@ -10,6 +10,7 @@ class AdminLaminatsiyaAstatkaReport {
     required this.toAtUnix,
     required this.laminationPrintLeftoverRolls,
     required this.laminationFilmLeftoverRolls,
+    this.wasteSplit,
     required this.totalWaste,
     this.finishedGoodsMeter,
     this.finishedGoodsKg,
@@ -28,7 +29,8 @@ class AdminLaminatsiyaAstatkaReport {
   final int toAtUnix;
   final double laminationPrintLeftoverRolls;
   final double laminationFilmLeftoverRolls;
-  final double totalWaste;
+  final WasteSplit? wasteSplit;
+  final double? totalWaste;
   final double? finishedGoodsMeter;
   final double? finishedGoodsKg;
   final double? bobinaKg;
@@ -51,7 +53,8 @@ class AdminLaminatsiyaAstatkaReport {
           (json['lamination_print_leftover_rolls'] as num?)?.toDouble() ?? 0,
       laminationFilmLeftoverRolls:
           (json['lamination_film_leftover_rolls'] as num?)?.toDouble() ?? 0,
-      totalWaste: (json['total_waste'] as num?)?.toDouble() ?? 0,
+      wasteSplit: WasteSplit.read(json['waste_split']),
+      totalWaste: (json['total_waste'] as num?)?.toDouble(),
       finishedGoodsMeter: (json['finished_goods_meter'] as num?)?.toDouble(),
       finishedGoodsKg: (json['finished_goods_kg'] as num?)?.toDouble(),
       bobinaKg: (json['bobina_kg'] as num?)?.toDouble() ??
@@ -266,6 +269,7 @@ class AdminProgressBatch {
   final int startedAtUnix;
   final int completedAtUnix;
   final Map<String, dynamic> payloadJson;
+  WasteSplit? get wasteSplit => WasteSplit.read(payloadJson['waste_split']);
   final AdminProgressInputRoute? inputRoute;
   final String inputRouteError;
   final bool hasInputRouteMetadata;

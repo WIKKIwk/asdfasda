@@ -15,7 +15,7 @@ String _workLabel(List<StaffMachineWork> groups) {
 }
 
 String _workItem(_Row row) => _join([
-      if (row['kind'] == 'waste') 'Chiqindi',
+      if (row['kind'] == 'waste') wasteLabels[wasteField(row)],
       row['item'],
       row['order_id'],
     ]);
@@ -73,8 +73,9 @@ extension _StaffReport on _ViewState {
                   sectionName,
                   group.quantity('kg'),
                   group.quantity('meters'),
-                  if (group.quantity('waste') case final value?)
-                    'Chiqindi $value',
+                  for (final label in wasteLabels.entries)
+                    if (group.quantity(label.key) case final value?)
+                      '${label.value} $value',
                   if (group.missing.keys.any(group.totals.containsKey))
                     'O‘lchovlar to‘liq emas',
                 ]),
@@ -95,7 +96,9 @@ extension _StaffReport on _ViewState {
                             for (final (field, label) in const [
                               ('kg', 'Netto'),
                               ('meters', 'Uzunlik'),
-                              ('waste', 'Chiqindi')
+                              ('waste', 'Chiqindi'),
+                              ('clean', 'Toza atxot'),
+                              ('film', 'Plyonka atxot'),
                             ])
                               if (group.quantity(field) case final value?)
                                 WorkerOutputTotalLine(

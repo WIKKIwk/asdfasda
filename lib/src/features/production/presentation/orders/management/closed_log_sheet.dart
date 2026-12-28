@@ -503,6 +503,10 @@ class _ClosedLogProgressDetails extends StatelessWidget {
           'production.edge_waste',
           values: {'value': _closedLogNumber(batch.rezkaEdgeWaste!)},
         ),
+      if (batch.wasteSplit case final split?) ...[
+        '${l10n.productionText("worker.daily.field.clean_waste")} · ${_closedLogNumber(split.cleanKg)} kg',
+        '${l10n.productionText("worker.daily.field.film_waste")} · ${_closedLogNumber(split.filmKg)} kg',
+      ],
       if (batch.totalWaste != null)
         l10n.adminText(
           'production.total_waste',

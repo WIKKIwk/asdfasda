@@ -22,6 +22,7 @@ extension MobileApiAdminQueueActionResultBackend on MobileApi {
     double? rezkaBosmaWaste,
     double? rezkaLaminationWaste,
     double? rezkaEdgeWaste,
+    WasteSplit? wasteSplit,
     double? totalWaste,
     double? finishedGoodsKg,
     double? finishedGoodsMeter,
@@ -162,6 +163,7 @@ extension MobileApiAdminQueueActionResultBackend on MobileApi {
           if (rezkaLaminationWaste != null)
             'rezka_lamination_waste': rezkaLaminationWaste,
           if (rezkaEdgeWaste != null) 'rezka_edge_waste': rezkaEdgeWaste,
+          if (wasteSplit != null) 'waste_split': wasteSplit.toJson(),
           if (totalWaste != null) 'total_waste': totalWaste,
           if (finishedGoodsKg != null) 'finished_goods_kg': finishedGoodsKg,
           if (finishedGoodsMeter != null)

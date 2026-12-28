@@ -4,7 +4,8 @@ Map<String, num> _totals(_Rows rows) {
   final result = <String, num>{};
   for (final r in rows) {
     for (final key in ['kg', 'meters']) {
-      if (r[key] case final num n) result[key] = (result[key] ?? 0) + n;
+      final field = key == 'kg' && r['kind'] == 'waste' ? wasteField(r) : key;
+      if (r[key] case final num n) result[field] = (result[field] ?? 0) + n;
     }
   }
   return result;
@@ -14,6 +15,9 @@ String _quantity(Map<String, num> totals) => totals.isEmpty
     ? '—'
     : _join([
         if (totals['kg'] case final num kg) '${_number(kg)} kg',
+        for (final label in wasteLabels.entries)
+          if (totals[label.key] case final num n)
+            '${label.key == "waste" && totals.length == 1 ? "" : "${label.value} "}${_number(n)} kg',
         if (totals['meters'] case final num m) '${_number(m)} m',
       ]);
 

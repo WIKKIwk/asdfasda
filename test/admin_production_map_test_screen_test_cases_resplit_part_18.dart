@@ -252,8 +252,12 @@ void _registerAdminProductionMapTestScreenCases18() {
       '4',
     );
     await tester.enterText(
-      find.widgetWithText(TextFormField, 'Jami chiqindi'),
+      find.widgetWithText(TextFormField, 'Toza atxot'),
       '2',
+    );
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Plyonka atxot'),
+      '0',
     );
     await tester.enterText(
       find.widgetWithText(TextFormField, 'Metraj'),
@@ -404,7 +408,9 @@ void _registerAdminProductionMapTestScreenCases18() {
       );
     }
     expect(find.text('Qaytarilgan bo‘yoq'), findsOneWidget);
-    expect(find.text('Jami chiqindi'), findsOneWidget);
+    expect(find.text('Jami chiqindi'), findsNothing);
+    expect(find.text('Toza atxot'), findsOneWidget);
+    expect(find.text('Plyonka atxot'), findsOneWidget);
     expect(find.text('Og‘irlik'), findsOneWidget);
     expect(find.text('Metraj'), findsOneWidget);
 
@@ -425,6 +431,8 @@ void _registerAdminProductionMapTestScreenCases18() {
 
     expect(find.text('Qaytarilgan bo‘yoq'), findsNothing);
     expect(find.text('Jami chiqindi'), findsNothing);
+    expect(find.text('Toza atxot'), findsNothing);
+    expect(find.text('Plyonka atxot'), findsNothing);
     expect(find.text('Og‘irlik'), findsOneWidget);
     expect(find.text('Metraj'), findsOneWidget);
   });

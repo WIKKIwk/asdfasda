@@ -183,11 +183,11 @@ void _registerAdminProductionMapTestScreenCases15() {
     final tayyorMahsulotY = tester.getTopLeft(find.text('Tayyor mahsulot')).dy;
     final qaytimChiqindiY =
         tester.getTopLeft(find.text('Qaytim va chiqindi')).dy;
-    final jamiChiqindiY = tester.getTopLeft(find.text('Jami chiqindi')).dy;
+    final filmWasteY = tester.getTopLeft(find.text('Plyonka atxot')).dy;
     final qaytarilganBoyoqY =
         tester.getTopLeft(find.text('Qaytarilgan bo‘yoq')).dy;
     expect(tayyorMahsulotY, lessThan(qaytimChiqindiY));
-    expect(jamiChiqindiY, lessThan(qaytarilganBoyoqY));
+    expect(filmWasteY, lessThan(qaytarilganBoyoqY));
     await tester.tap(find.text('Qaytarilgan bo‘yoq'));
     await tester.pumpAndSettle();
     for (final paint in const [
@@ -382,8 +382,12 @@ void _registerAdminProductionMapTestScreenCases15() {
     Navigator.of(tester.element(find.byType(BottomSheet).first)).pop();
     await tester.pumpAndSettle();
     await tester.enterText(
-      find.widgetWithText(TextFormField, 'Jami chiqindi'),
+      find.widgetWithText(TextFormField, 'Toza atxot'),
       '2',
+    );
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Plyonka atxot'),
+      '0',
     );
     await tester.enterText(
       find.widgetWithText(TextFormField, 'Metraj'),

@@ -133,8 +133,10 @@ extension _IntegratedLaminationAstatka on _ReadOnlyOrderDetailSheetState {
               '${completeStage ? 'complete' : 'astatka'}-${DateTime.now().microsecondsSinceEpoch}-${Random.secure().nextInt(1 << 32).toRadixString(16)}',
           'lamination_print_leftover_rolls': input.laminationPrintLeftoverRolls,
           'lamination_film_leftover_rolls': input.laminationFilmLeftoverRolls,
-          'total_waste':
-              completeStage ? input.totalWaste ?? 0 : input.totalWaste,
+          if (input.wasteSplit case final split?)
+            'waste_split': split.toJson()
+          else
+            'total_waste': completeStage ? input.totalWaste ?? 0 : input.totalWaste,
           if (input.finishedGoodsMeter != null)
             'finished_goods_meter': input.finishedGoodsMeter,
           if (input.finishedGoodsKg != null)

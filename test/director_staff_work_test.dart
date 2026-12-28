@@ -16,6 +16,20 @@ void main() {
     'order_id': '0047',
     'id': 'id1',
   };
+  test('Bosma waste stays separate by material on the worker card and CSV', () {
+    final work = StaffWork([worker], [
+      {...row, 'kind': 'waste', 'waste_kind': 'clean', 'kg': 1.25},
+      {...row, 'kind': 'waste', 'waste_kind': 'film', 'kg': 3},
+      {...row, 'kind': 'waste', 'kg': 2},
+    ]);
+    final machine = work.entries[staffKey(worker)]!.values.single;
+    expect(machine.quantity('clean'), '1.25 kg');
+    expect(machine.quantity('film'), '3 kg');
+    expect(machine.quantity('waste'), '2 kg');
+    final csv = utf8.decode(staffWorkCsv(worker, [machine]));
+    expect(csv, contains('Toza atxot'));
+    expect(csv, contains('Plyonka atxot'));
+  });
   test(
       'split rolls replace the parent; waste, zero and missing measurements stay separate',
       () {

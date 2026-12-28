@@ -1,5 +1,25 @@
 part of '../mobile_api.dart';
 
+class WasteSplit {
+  const WasteSplit(this.cleanKg, this.filmKg);
+
+  final double cleanKg;
+  final double filmKg;
+
+  bool get valid => cleanKg.isFinite && cleanKg >= 0 &&
+      filmKg.isFinite && filmKg >= 0;
+
+  Map<String, double> toJson() => {'clean_kg': cleanKg, 'film_kg': filmKg};
+
+  static WasteSplit? read(Object? value) {
+    if (value case {'clean_kg': final num clean, 'film_kg': final num film}) {
+      final split = WasteSplit(clean.toDouble(), film.toDouble());
+      if (split.valid) return split;
+    }
+    return null;
+  }
+}
+
 String newWasteRequestId() {
   final random = waste_math.Random.secure();
   final suffix = List.generate(16, (_) => random.nextInt(256))
@@ -44,12 +64,15 @@ class WorkerDailyWaste {
   final String unit;
   final List<WorkerDailyWasteEntry> entries;
 
-  double get total => entries.fold(0.0, (sum, entry) => sum + entry.quantity);
+  double quantityFor(String? kind) => entries
+      .where((entry) => entry.kind == kind)
+      .fold(0.0, (sum, entry) => sum + entry.quantity);
 }
 
 class WorkerDailyWasteEntry {
   WorkerDailyWasteEntry.fromJson(Map<String, dynamic> json)
-      : reference = json['reference'] as String?,
+      : kind = json['waste_kind'] as String?,
+        reference = json['reference'] as String?,
         detail = json['detail'] as String?,
         reason = json['reason'] as String,
         quantity = (json['quantity'] as num).toDouble(),
@@ -58,7 +81,7 @@ class WorkerDailyWasteEntry {
           isUtc: true,
         );
 
-  final String? reference, detail;
+  final String? kind, reference, detail;
   final String reason;
   final double quantity;
   final DateTime recordedAt;
@@ -179,7 +202,8 @@ class WasteCycle {
 
 class WasteEntry {
   WasteEntry.fromJson(Map<String, dynamic> json)
-      : id = json['id'] as String,
+      : kind = json['waste_kind'] as String?,
+        id = json['id'] as String,
         actorRef = json['actor_ref'] as String? ?? '',
         actorName = json['actor_display_name'] as String? ?? '',
         orderId = json['order_id'] as String? ?? '',
@@ -188,6 +212,12 @@ class WasteEntry {
         createdAt = _wasteDate(json['created_at_unix']);
 
   final String id, actorRef, actorName, orderId, reason;
+  final String? kind;
+  String get kindLabel => switch (kind) {
+    'clean' => 'Toza atxot',
+    'film' => 'Plyonka atxot',
+    _ => '',
+  };
   final double kg;
   final DateTime? createdAt;
 }

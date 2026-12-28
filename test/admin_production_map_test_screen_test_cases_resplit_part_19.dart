@@ -86,7 +86,9 @@ void _registerAdminProductionMapTestScreenCases19() {
 
     expect(find.text('Bosmadan ortgan rulon'), findsOneWidget);
     expect(find.text('Plyonkadan ortgan rulon'), findsOneWidget);
-    expect(find.text('Jami chiqindi'), findsOneWidget);
+    expect(find.text('Jami chiqindi'), findsNothing);
+    expect(find.text('Toza atxot'), findsOneWidget);
+    expect(find.text('Plyonka atxot'), findsOneWidget);
     expect(find.text('Og‘irlik'), findsOneWidget);
     expect(find.text('Metraj'), findsOneWidget);
 
@@ -98,6 +100,8 @@ void _registerAdminProductionMapTestScreenCases19() {
     expect(find.text('Bosmadan ortgan rulon'), findsNothing);
     expect(find.text('Plyonkadan ortgan rulon'), findsNothing);
     expect(find.text('Jami chiqindi'), findsNothing);
+    expect(find.text('Toza atxot'), findsNothing);
+    expect(find.text('Plyonka atxot'), findsNothing);
     expect(find.text('Og‘irlik'), findsOneWidget);
     expect(find.text('Metraj'), findsOneWidget);
   });

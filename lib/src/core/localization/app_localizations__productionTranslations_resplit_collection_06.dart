@@ -399,6 +399,16 @@ const _productionTranslationsPart06 = {
     'en': 'Film leftover rolls',
     'ru': 'Оставшиеся после пленки рулоны',
   },
+  'worker.daily.field.clean_waste': {
+    'uz': 'Toza atxot',
+    'en': 'Clean waste',
+    'ru': 'Чистые отходы',
+  },
+  'worker.daily.field.film_waste': {
+    'uz': 'Plyonka atxot',
+    'en': 'Film waste',
+    'ru': 'Отходы плёнки',
+  },
   'worker.daily.field.total_waste': {
     'uz': 'Jami chiqindi',
     'en': 'Total waste',

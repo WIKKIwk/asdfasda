@@ -72,6 +72,59 @@ void main() {
     }
   });
 
+  test('Bosma closing and astatka send two independent measurements', () async {
+    const split = WasteSplit(0, 2.75);
+    const machine = 'apparatus:default:bosma_8';
+    final writes = <String>[];
+    await http.runWithClient(() async {
+      await MobileApi.instance.adminBosmaAstatkaReport(
+        apparatus: machine,
+        orderId: 'order',
+        wasteSplit: split,
+        returnedPaintItems: const [],
+        returnedPaintImageId: 'paint-image',
+      );
+      await MobileApi.instance.adminApparatusQueueActionResult(
+        apparatus: machine,
+        orderId: 'order',
+        action: 'complete',
+        completeWithoutOutput: true,
+        progressBatchId: 'previous',
+        wasteSplit: split,
+        returnedPaintImageId: 'paint-image',
+      );
+    }, () => MockClient((request) async {
+      writes.add(request.url.pathSegments.last);
+      final body = jsonDecode(request.body) as Map;
+      expect(body.containsKey('total_waste'), isFalse);
+      expect(body['waste_split'], {'clean_kg': 0, 'film_kg': 2.75});
+      return http.Response(
+          '{"ok":true,"report":{"report_id":"new"},"states":{"order":"completed"}}',
+          200);
+    }));
+    expect(writes, ['bosma-astatka', 'queue-action']);
+  });
+
+  test('rejects invalid or ambiguous split before sending', () async {
+    for (final (split, total) in [
+      (const WasteSplit(-1, 0), null),
+      (const WasteSplit(1, double.nan), null),
+      (const WasteSplit(1, 3), 4.0),
+    ]) {
+      await expectLater(
+        MobileApi.instance.adminBosmaAstatkaReport(
+          apparatus: 'apparatus:default:bosma_8',
+          orderId: 'order',
+          wasteSplit: split,
+          totalWaste: total,
+          returnedPaintItems: const [],
+          returnedPaintImageId: 'paint-image',
+        ),
+        throwsA(isA<MobileApiException>()),
+      );
+    }
+  });
+
   test('bosma astatka keeps legacy metrics compatible', () async {
     await http.runWithClient(
       () => submit(legacy: true),

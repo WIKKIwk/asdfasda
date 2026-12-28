@@ -25,6 +25,7 @@ class _ReadOnlyQueueActionRequest {
     this.rezkaBosmaWaste,
     this.rezkaLaminationWaste,
     this.rezkaEdgeWaste,
+    this.wasteSplit,
     this.totalWaste,
     this.finishedGoodsKg,
     this.finishedGoodsMeter,
@@ -68,6 +69,7 @@ class _ReadOnlyQueueActionRequest {
   final double? rezkaBosmaWaste;
   final double? rezkaLaminationWaste;
   final double? rezkaEdgeWaste;
+  final WasteSplit? wasteSplit;
   final double? totalWaste;
   final double? finishedGoodsKg;
   final double? finishedGoodsMeter;
