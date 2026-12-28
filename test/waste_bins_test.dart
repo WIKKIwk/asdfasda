@@ -9,6 +9,8 @@ import 'package:accord_mobile_v2/src/core/widgets/display/app_metric_tile.dart';
 import 'package:accord_mobile_v2/src/core/widgets/lists/app_segment_surface_card.dart';
 import 'package:accord_mobile_v2/src/core/widgets/shell/app_shell.dart';
 import 'package:accord_mobile_v2/src/features/shared/models/app_models.dart';
+import 'package:accord_mobile_v2/src/features/waste/presentation/waste_bin_details.dart';
+import 'package:accord_mobile_v2/src/features/waste/presentation/waste_bin_configuration_dialog.dart';
 import 'package:accord_mobile_v2/src/features/waste/presentation/waste_operator_screen.dart';
 import 'package:accord_mobile_v2/src/features/waste/presentation/waste_weigh_dialog.dart';
 import 'package:material_ui/material_ui.dart';
@@ -244,6 +246,104 @@ void main() {
       expect(updated.cycle?.receipt?.warehouse, 'Chiqindi ombori');
       expect(updated.cycle?.receipt?.netKg, legacy.cycle?.receipt?.netKg);
     }, () => client);
+  });
+
+  test('two dedicated bins and confirmed mixed quantities survive the API', () async {
+    final bins = WasteActiveBins.fromJson({
+      'pending': [],
+      'bins': [
+        for (final mode in ['clean', 'film'])
+          {..._binJson('open'), 'code':mode, 'waste_mode':mode},
+      ],
+    });
+    expect(bins.bins.map((bin) => bin.wasteMode), ['clean', 'film']);
+    final mixed = WasteBin.fromJson(_binJson('open', cycle: {
+      ..._cycleJson('open'), 'waste_mode':'mixed', 'clean_kg':12, 'film_kg':8,
+    }));
+    await http.runWithClient(() async {
+      await MobileApi.instance.receiveWasteBin(
+        bin: mixed, warehouseId: 'wh', grossKg: 24.5, source: 'manual', note: '',
+        actualSplit: const WasteSplit(11.5,8),
+      );
+    }, () => MockClient((request) async {
+      final payload = jsonDecode(request.body);
+      expect(payload['checked_split'], {'clean_kg':12,'film_kg':8});
+      expect(payload['actual_split'], {'clean_kg':11.5,'film_kg':8});
+      return _json(_binJson('received'));
+    }));
+  });
+
+  for (final enabled in [true, false]) {
+    testWidgets('per-bin mode switch follows apparatus eligibility $enabled', (tester) async {
+      final bin = WasteBin.fromJson({
+        ..._binJson('empty'), 'cycle': null, 'apparatus_ids': ['station'],
+        'waste_mode': enabled ? 'mixed' : null,
+      });
+      WasteBinFormResult? saved;
+      await tester.pumpWidget(MaterialApp(home: Builder(builder: (context) =>
+          Scaffold(body: TextButton(onPressed: () async {
+            saved = await showDialog<WasteBinFormResult>(context: context,
+              builder: (_) => WasteBinConfigurationDialog(bin: bin, options:
+                  WasteBinOptions.fromJson({'apparatuses': [
+                    {'id':'station','name': enabled ? 'Bosma' : 'Flexo Lak', 'split_waste':enabled},
+                  ]})));
+          },child: const Text('Open'))))));
+      await tester.tap(find.text('Open'));
+      await tester.pumpAndSettle();
+      expect(find.text('Aralash chiqindi'), enabled ? findsOneWidget : findsNothing);
+      if (enabled) {
+        await tester.ensureVisible(find.byType(Switch));
+        await tester.tap(find.byType(Switch));
+        await tester.pumpAndSettle();
+        await tester.ensureVisible(find.text('Plyonka atxot'));
+        await tester.tap(find.text('Plyonka atxot'));
+        await tester.pumpAndSettle();
+      }
+      await tester.ensureVisible(find.text('Saqlash'));
+      await tester.tap(find.text('Saqlash'));
+      await tester.pumpAndSettle();
+      expect(saved, isNotNull);
+      expect(saved!.configuration.toJson()['waste_mode'], enabled ? 'film' : null);
+    });
+  }
+
+  testWidgets('receiver sees two material titles or just the selected kind', (tester) async {
+    for (final mode in ['mixed', 'clean', 'film']) {
+      final cycle = WasteCycle.fromJson({
+        ..._cycleJson('open'), 'waste_mode': mode, 'entries': [],
+        'clean_kg': mode == 'film' ? null : 12,
+        'film_kg': mode == 'clean' ? null : 8,
+        'expected_kg': mode == 'mixed' ? 20 : (mode == 'clean' ? 12 : 8),
+      });
+      await tester.pumpWidget(MaterialApp(home: Scaffold(body: WasteCycleDetails(cycle: cycle))));
+      expect(find.text('Toza atxot'), mode == 'film' ? findsNothing : findsOneWidget);
+      expect(find.text('Plyonka atxot'), mode == 'clean' ? findsNothing : findsOneWidget);
+      expect(find.text('12 kg'), mode == 'film' ? findsNothing : findsOneWidget);
+      expect(find.text('8 kg'), mode == 'clean' ? findsNothing : findsOneWidget);
+      expect(find.text('20 kg'), findsNothing);
+    }
+  });
+
+  testWidgets('mixed bin must resolve even an in-tolerance weight difference', (tester) async {
+    final bin = WasteBin.fromJson(_binJson('open', cycle: {
+      ..._cycleJson('open'), 'waste_mode':'mixed', 'clean_kg':12, 'film_kg':8,
+    }));
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: WasteWeighDialog(
+      bin: bin, warehouses: [WasteWarehouse.fromJson({
+        'id':'stock','warehouse':'Main','on_hand_kg':0,'receipt_count':0,
+      })],
+    ))));
+    final accept = find.widgetWithText(FilledButton, 'Qabul qilish');
+    await tester.enterText(find.byType(TextField).first, '25');
+    await tester.pumpAndSettle();
+    expect(tester.widget<FilledButton>(accept).onPressed, isNotNull);
+    await tester.enterText(find.byType(TextField).first, '24,5');
+    await tester.pumpAndSettle();
+    expect(tester.widget<FilledButton>(accept).onPressed, isNull);
+    await tester.enterText(find.byKey(const ValueKey('actual-clean')), '11,5');
+    await tester.enterText(find.byKey(const ValueKey('actual-film')), '8');
+    await tester.pumpAndSettle();
+    expect(tester.widget<FilledButton>(accept).onPressed, isNotNull);
   });
 
   testWidgets(

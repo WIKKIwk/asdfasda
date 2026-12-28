@@ -91,7 +91,9 @@ class WorkerDailyWasteEntry {
 }
 
 class WasteBinApparatusOption {
-  const WasteBinApparatusOption({required this.id, required this.name});
+  const WasteBinApparatusOption({required this.id, required this.name, this.splitWaste = false});
+
+  final bool splitWaste;
 
   final String id, name;
 }
@@ -103,6 +105,7 @@ class WasteBinOptions {
             (row) => WasteBinApparatusOption(
               id: row['id'] as String,
               name: row['name'] as String,
+              splitWaste: row['split_waste'] == true,
             ),
           ),
         );
@@ -114,14 +117,17 @@ class WasteBinConfiguration {
   const WasteBinConfiguration({
     required this.name,
     required this.apparatusIds,
+    this.wasteMode,
   });
 
   final String name;
   final List<String> apparatusIds;
+  final String? wasteMode;
 
   Map<String, dynamic> toJson() => {
         'name': name.trim(),
         'apparatus_ids': apparatusIds,
+        if (wasteMode != null) 'waste_mode': wasteMode,
       };
 }
 
@@ -130,17 +136,21 @@ class WasteWarehouse {
       : id = json['id'] as String,
         warehouse = json['warehouse'] as String,
         onHandKg = _wasteKg(json['on_hand_kg']),
+        split = WasteSplit.read(json),
+        otherKg = _wasteKg(json['other_kg'] ?? 0),
         receiptCount = json['receipt_count'] as int;
 
   final String id;
   final String warehouse;
-  final double onHandKg;
+  final double onHandKg, otherKg;
+  final WasteSplit? split;
   final int receiptCount;
 }
 
 class WasteBin {
   WasteBin.fromJson(Map<String, dynamic> json)
       : code = json['code'] as String,
+        wasteMode = json['waste_mode'] as String?,
         _name = (json['name'] as String?)?.trim() ?? '',
         qrPayload = json['qr_payload'] as String,
         tareKg = _wasteKg(json['tare_kg']),
@@ -161,6 +171,7 @@ class WasteBin {
   final WasteBinStatus status;
   final bool configured;
   final List<String> apparatusIds;
+  final String? wasteMode;
   final WasteCycle? cycle;
 
   String get name => _name.isEmpty ? code : _name;
@@ -177,6 +188,10 @@ class WasteCycle {
         apparatusName = (json['apparatus_name'] as String?)?.trim() ?? '',
         status = WasteBinStatus.values.byName(json['status'] as String),
         expectedKg = _wasteKg(json['expected_kg']),
+        wasteMode = json['waste_mode'] as String?,
+        split = json['clean_kg'] != null || json['film_kg'] != null || json['waste_mode'] != null
+            ? WasteSplit(_wasteKg(json['clean_kg'] ?? 0), _wasteKg(json['film_kg'] ?? 0))
+            : null,
         entries = List.unmodifiable(
           (json['entries'] as List<dynamic>? ?? const []).map(
             (row) => WasteEntry.fromJson(row as Map<String, dynamic>),
@@ -194,6 +209,9 @@ class WasteCycle {
         resetBy = json['reset_by_display_name'] as String? ?? '';
 
   final String id, apparatusId, apparatusName;
+  final String? wasteMode;
+  final WasteSplit? split;
+  bool get mixed => split != null && wasteMode != 'clean' && wasteMode != 'film';
   final WasteBinStatus status;
   final double expectedKg;
   final List<WasteEntry> entries;
@@ -227,7 +245,8 @@ class WasteEntry {
 
 class WasteReceipt {
   WasteReceipt.fromJson(Map<String, dynamic> json)
-      : grossKg = _wasteKg(json['gross_kg']),
+      : split = WasteSplit.read(json),
+        grossKg = _wasteKg(json['gross_kg']),
         tareKg = _wasteKg(json['tare_kg']),
         netKg = _wasteKg(json['net_kg']),
         expectedKg = _wasteKg(json['expected_kg']),
@@ -240,6 +259,7 @@ class WasteReceipt {
         warehouse = json['warehouse'] as String?,
         outsideTolerance = json['outside_tolerance'] as bool? ?? false;
 
+  final WasteSplit? split;
   final double grossKg, tareKg, netKg, expectedKg, differenceKg;
   final String measurementSource, note, receivedBy;
   final DateTime? receivedAt;
@@ -266,16 +286,18 @@ DateTime? _wasteDate(Object? value) => value == null
 
 class WasteActiveBins {
   WasteActiveBins.fromJson(Map<String, dynamic> json)
-      : bin = json['bin'] == null
-            ? null
-            : WasteBin.fromJson(json['bin'] as Map<String, dynamic>),
+      : bins = List.unmodifiable(
+          (json['bins'] as List? ?? [if (json['bin'] != null) json['bin']])
+              .map((row) => WasteBin.fromJson(row as Map<String, dynamic>)),
+        ),
         pending = List.unmodifiable(
           (json['pending'] as List<dynamic>).map(
             (row) => WasteEntry.fromJson(row as Map<String, dynamic>),
           ),
         );
 
-  final WasteBin? bin;
+  final List<WasteBin> bins;
+  WasteBin? get bin => bins.firstOrNull;
   final List<WasteEntry> pending;
 }
 
@@ -391,11 +413,14 @@ extension MobileApiWaste on MobileApi {
     required double grossKg,
     required String source,
     required String note,
+    WasteSplit? actualSplit,
   }) =>
       _wasteBinMutation('receive', {
         ..._wasteIdentity(bin),
         'warehouse_id': warehouseId,
         'gross_kg': grossKg,
+        if (bin.cycle?.split case final split?) 'checked_split': split.toJson(),
+        if (actualSplit != null) 'actual_split': actualSplit.toJson(),
         if (bin.status == WasteBinStatus.open)
           'checked_expected_kg': bin.cycle!.expectedKg,
         'measurement_source': source,

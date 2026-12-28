@@ -12,6 +12,38 @@ double? wasteKgInput(String value) {
   return kg != null && kg.isFinite && kg >= 0 && kg < 1e12 ? kg : null;
 }
 
+String wasteModeLabel(String? mode) => switch (mode) {
+  'clean' => 'Toza atxot',
+  'film' => 'Plyonka atxot',
+  'mixed' => 'Aralash chiqindi',
+  _ => '',
+};
+
+String wasteBreakdown(WasteSplit split, String? mode) => [
+  if (mode != 'film') 'Toza atxot · ${wasteKgLabel(split.cleanKg)}',
+  if (mode != 'clean') 'Plyonka atxot · ${wasteKgLabel(split.filmKg)}',
+].join('\n');
+
+class WasteMaterialRows extends StatelessWidget {
+  const WasteMaterialRows({super.key, required this.split, this.mode, this.otherKg = 0});
+  final WasteSplit split;
+  final String? mode;
+  final double otherKg;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      if (mode != 'film')
+        AppInfoRow(label: 'Toza atxot', value: wasteKgLabel(split.cleanKg)),
+      if (mode != 'clean')
+        AppInfoRow(label: 'Plyonka atxot', value: wasteKgLabel(split.filmKg)),
+      if ((otherKg * 1000000).round() > 0)
+        AppInfoRow(label: 'Turi ko‘rsatilmagan', value: wasteKgLabel(otherKg)),
+    ],
+  );
+}
+
 String wasteStatusLabel(WasteBinStatus status) => switch (status) {
       WasteBinStatus.empty => 'Bo‘sh',
       WasteBinStatus.open => 'Yig‘ilmoqda',
@@ -68,8 +100,17 @@ class WasteCycleDetails extends StatelessWidget {
                 ? cycle.apparatusId
                 : cycle.apparatusName),
             subtitle: Text(wasteStatusLabel(cycle.status)),
-            trailing: Text(wasteKgLabel(cycle.expectedKg)),
+            trailing: cycle.split == null ? Text(wasteKgLabel(cycle.expectedKg)) : null,
           ),
+        if (cycle.split case final split?) ...[
+          const Text('Qayd etilgan chiqindi'),
+          WasteMaterialRows(split: split, mode: cycle.wasteMode,
+              otherKg: cycle.expectedKg - split.cleanKg - split.filmKg),
+        ],
+        if (receipt?.split case final split?) ...[
+          const Text('Qabul qilingan chiqindi'),
+          WasteMaterialRows(split: split, mode: cycle.wasteMode),
+        ],
         if (cycle.openedAt != null)
           _movement(context, 'Biriktirildi', cycle.openedBy, cycle.openedAt),
         if (cycle.sealedAt != null)
@@ -113,7 +154,8 @@ class WasteCycleDetails extends StatelessWidget {
           _movement(context, 'Bo‘shatildi', cycle.resetBy, cycle.resetAt),
         if (declaredByWorker.length > 1) ...[
           const Divider(),
-          const ListTile(title: Text('Ishchilar bo‘yicha jami')),
+          ListTile(title: Text(cycle.split == null
+              ? 'Ishchilar bo‘yicha jami' : 'Ishchilar va chiqindi turlari')),
           for (final total in declaredByWorker.entries)
             ListTile(
               dense: true,

@@ -151,12 +151,12 @@ class _WasteOperatorScreenState extends State<WasteOperatorScreen> {
     if (_current) setState(() => _snapshot = snapshot);
   }
 
-  Future<String?> _pickBin() async {
+  Future<String?> _pickBin({String? mode}) async {
     final choice = await showModalBottomSheet<String>(
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
-      builder: (_) => _EmptyWasteBinPicker(apparatusId: widget.apparatusId),
+      builder: (_) => _EmptyWasteBinPicker(apparatusId: widget.apparatusId, mode: mode),
     );
     if (!mounted || choice != '' || !_current) return choice;
     return showRawMaterialScanDialog(
@@ -168,7 +168,9 @@ class _WasteOperatorScreenState extends State<WasteOperatorScreen> {
   }
 
   Future<void> _assign() async {
-    final code = await _pickBin();
+    final active = _snapshot?.bin;
+    final code = await _pickBin(mode: active == null ? null :
+        (active.wasteMode == 'clean' ? 'film' : 'clean'));
     if (!_current || code == null) return;
     await _run(() async {
       await _api.assignWasteBin(code, widget.apparatusId);
@@ -179,7 +181,7 @@ class _WasteOperatorScreenState extends State<WasteOperatorScreen> {
   Future<void> _submit(WasteBin bin, {required bool replace}) async {
     String? replacement;
     if (replace) {
-      replacement = await _pickBin();
+      replacement = await _pickBin(mode: bin.wasteMode ?? 'legacy');
       if (!mounted || !_current || replacement == null) return;
     }
     final confirmed = await showDialog<bool>(
@@ -283,8 +285,9 @@ class _WasteOperatorScreenState extends State<WasteOperatorScreen> {
     final secondaryText = theme.textTheme.bodyMedium?.copyWith(
       color: theme.colorScheme.onSurfaceVariant,
     );
-    final bin = _snapshot?.bin;
-    final cycle = bin?.cycle;
+    final bins = _snapshot?.bins ?? const <WasteBin>[];
+    final bin = bins.firstOrNull;
+    final needPartner = bins.length == 1 && {'clean','film'}.contains(bin?.wasteMode);
     final pending = _snapshot?.pending ?? const <WasteEntry>[];
     final pendingKg = <String, double>{};
     for (final entry in pending) {
@@ -329,7 +332,9 @@ class _WasteOperatorScreenState extends State<WasteOperatorScreen> {
           Text(
             bin == null
                 ? 'Hisobotdagi chiqindi quti tanlanguncha ro‘yxatda yig‘iladi.'
-                : 'Hisobotdagi chiqindi faol qutiga avtomatik qo‘shiladi.',
+                : bin.wasteMode == null
+                    ? 'Hisobotdagi chiqindi faol qutiga avtomatik qo‘shiladi.'
+                    : 'Hisobotdagi chiqindi turiga mos qutiga avtomatik qo‘shiladi.',
             style: secondaryText,
           ),
           if (_error case final message?) ...[
@@ -366,6 +371,16 @@ class _WasteOperatorScreenState extends State<WasteOperatorScreen> {
               ),
             ),
           ],
+          if (needPartner) ...[
+            const SizedBox(height: 12),
+            FilledButton.icon(
+              onPressed: _busy ? null : _assign,
+              icon: const Icon(Icons.add_rounded),
+              label: Text(bin!.wasteMode == 'clean'
+                  ? 'Plyonka atxot qutisini tanlash'
+                  : 'Toza atxot qutisini tanlash'),
+            ),
+          ],
           if (pending.isNotEmpty) ...[
             const SizedBox(height: 14),
             AppSegmentSurfaceCard(
@@ -375,7 +390,7 @@ class _WasteOperatorScreenState extends State<WasteOperatorScreen> {
                 subtitle: Text(
                   '${pending.length} ta qayd · $pendingLabel',
                 ),
-                trailing: bin != null
+                trailing: bin != null && !needPartner && bins.length == 1
                     ? TextButton(
                         onPressed:
                             _busy ? null : () => _reconcile(bin, pending),
@@ -385,15 +400,23 @@ class _WasteOperatorScreenState extends State<WasteOperatorScreen> {
               ),
             ),
           ],
-          if (bin != null && cycle != null) ...[
-            const SizedBox(height: 14),
-            _activeBinCard(bin, cycle),
-            const SizedBox(height: 14),
-            AppSegmentSurfaceCard(
-              padding: const EdgeInsets.symmetric(vertical: 4),
-              child: WasteCycleDetails(cycle: cycle, showSummary: false),
-            ),
-          ],
+          for (final item in bins)
+            if (item.cycle case final active?) ...[
+              const SizedBox(height: 14),
+              _activeBinCard(item, active),
+              if ((needPartner || bins.length > 1) &&
+                  pending.any((entry) => entry.kind == item.wasteMode))
+                TextButton(
+                  onPressed: _busy ? null : () => _reconcile(item,
+                      pending.where((e) => e.kind == item.wasteMode).toList()),
+                  child: Text('${wasteModeLabel(item.wasteMode)} qaydlarini tanlash'),
+                ),
+              const SizedBox(height: 14),
+              AppSegmentSurfaceCard(
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                child: WasteCycleDetails(cycle: active, showSummary: false),
+              ),
+            ],
         ],
       ),
     );
@@ -421,10 +444,13 @@ class _WasteOperatorScreenState extends State<WasteOperatorScreen> {
             ],
           ),
           const SizedBox(height: 12),
-          AppMetricTile(
-            label: 'Qayd etilgan chiqindi',
-            value: wasteKgLabel(cycle.expectedKg),
-          ),
+          if (cycle.split == null)
+            AppMetricTile(
+              label: 'Qayd etilgan chiqindi',
+              value: wasteKgLabel(cycle.expectedKg),
+            )
+          else
+            Text(wasteModeLabel(cycle.wasteMode ?? 'mixed')),
           const SizedBox(height: 14),
           FilledButton.icon(
             onPressed: _busy ? null : () => _submit(bin, replace: true),
@@ -446,7 +472,9 @@ class _WasteOperatorScreenState extends State<WasteOperatorScreen> {
 }
 
 class _EmptyWasteBinPicker extends StatefulWidget {
-  const _EmptyWasteBinPicker({required this.apparatusId});
+  const _EmptyWasteBinPicker({required this.apparatusId, this.mode});
+
+  final String? mode;
 
   final String apparatusId;
 
@@ -466,7 +494,8 @@ class _EmptyWasteBinPickerState extends State<_EmptyWasteBinPicker> {
           future: _load,
           builder: (context, snapshot) {
             final bins = snapshot.data
-                ?.where((bin) => bin.configured)
+                ?.where((bin) => bin.configured &&
+                    (widget.mode == null || (bin.wasteMode ?? 'legacy') == widget.mode))
                 .toList(growable: false);
             return ListView(
               shrinkWrap: true,
@@ -489,6 +518,7 @@ class _EmptyWasteBinPickerState extends State<_EmptyWasteBinPicker> {
                     title: Text(bin.name),
                     subtitle: Text([
                       if (bin.name != bin.code) bin.code,
+                      if (bin.wasteMode != null) wasteModeLabel(bin.wasteMode),
                       'Tara ${wasteKgLabel(bin.tareKg)}',
                     ].join(' · ')),
                     onTap: () => Navigator.pop(context, bin.code),

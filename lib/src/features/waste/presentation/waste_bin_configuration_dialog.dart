@@ -5,6 +5,7 @@ import '../../../core/api/mobile_api.dart';
 import '../../../core/widgets/buttons/app_action_button_styles.dart';
 import '../../../core/widgets/feedback/app_dialog_action_row.dart';
 import '../../../core/widgets/feedback/m3_confirm_dialog.dart';
+import '../../../core/widgets/lists/preference_row.dart';
 import '../../../core/widgets/forms/app_input_decoration.dart';
 import 'waste_bin_details.dart';
 
@@ -22,6 +23,7 @@ class WasteBinFormResult {
   bool sameRegistrationAs(WasteBinFormResult other) =>
       tareKg == other.tareKg &&
       toleranceKg == other.toleranceKg &&
+      configuration.wasteMode == other.configuration.wasteMode &&
       configuration.name.trim() == other.configuration.name.trim() &&
       setEquals(configuration.apparatusIds.toSet(),
           other.configuration.apparatusIds.toSet());
@@ -57,6 +59,10 @@ class _WasteBinConfigurationDialogState
       if (_apparatusNames.containsKey(id)) id,
   };
   bool _needsApparatus = false;
+  late bool _mixed = !{'clean', 'film'}.contains(widget.bin?.wasteMode);
+  late String _kind = widget.bin?.wasteMode == 'film' ? 'film' : 'clean';
+  bool get _splitEnabled => _apparatus.isNotEmpty && _apparatus.every((id) =>
+      widget.options.apparatuses.any((a) => a.id == id && a.splitWaste));
 
   @override
   void dispose() {
@@ -92,6 +98,7 @@ class _WasteBinConfigurationDialogState
         toleranceKg: wasteKgInput(_tolerance.text),
         configuration: WasteBinConfiguration(
           name: _name.text,
+          wasteMode: _splitEnabled ? (_mixed ? 'mixed' : _kind) : null,
           apparatusIds: _apparatus.toList(growable: false),
         ),
       ),
@@ -154,6 +161,31 @@ class _WasteBinConfigurationDialogState
                   required: !isNew),
               const SizedBox(height: 16),
               _apparatusField(),
+              if (_splitEnabled) ...[
+                const SizedBox(height: 16),
+                PreferenceRow(
+                  title: 'Aralash chiqindi',
+                  subtitle: _mixed
+                      ? 'Toza va plyonka atxot bitta qutiga tushadi.'
+                      : 'Bu qutiga faqat tanlangan tur tushadi.',
+                  trailing: Switch(
+                    value: _mixed,
+                    onChanged: (value) => setState(() => _mixed = value),
+                  ),
+                ),
+                if (!_mixed) ...[
+                  const SizedBox(height: 8),
+                  SegmentedButton<String>(
+                    showSelectedIcon: false,
+                    segments: const [
+                      ButtonSegment(value: 'clean', label: Text('Toza atxot')),
+                      ButtonSegment(value: 'film', label: Text('Plyonka atxot')),
+                    ],
+                    selected: {_kind},
+                    onSelectionChanged: (value) => setState(() => _kind = value.single),
+                  ),
+                ],
+              ],
               if (_needsApparatus) ...[
                 const SizedBox(height: 8),
                 Text(

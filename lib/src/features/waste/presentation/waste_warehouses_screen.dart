@@ -99,10 +99,13 @@ class _WasteWarehousesScreenState extends State<WasteWarehousesScreen> {
                                           .textTheme
                                           .titleMedium),
                                   const SizedBox(height: 8),
-                                  AppInfoRow(
-                                    label: 'Qoldiq',
-                                    value: wasteKgLabel(warehouse.onHandKg),
-                                  ),
+                                  if (warehouse.split case final split?)
+                                    WasteMaterialRows(split: split, otherKg: warehouse.otherKg)
+                                  else
+                                    AppInfoRow(
+                                      label: 'Qoldiq',
+                                      value: wasteKgLabel(warehouse.onHandKg),
+                                    ),
                                   AppInfoRow(
                                     label: 'Qabullar',
                                     value: warehouse.receiptCount.toString(),

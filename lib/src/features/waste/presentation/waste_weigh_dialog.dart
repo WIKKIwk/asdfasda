@@ -13,7 +13,9 @@ import 'waste_warehouses_screen.dart';
 
 class WasteMeasurement {
   const WasteMeasurement(
-      this.grossKg, this.source, this.note, this.warehouseId);
+      this.grossKg, this.source, this.note, this.warehouseId, this.actualSplit);
+
+  final WasteSplit? actualSplit;
 
   final double grossKg;
   final String source, note, warehouseId;
@@ -36,6 +38,8 @@ class WasteWeighDialog extends StatefulWidget {
 class _WasteWeighDialogState extends State<WasteWeighDialog> {
   final _gross = TextEditingController();
   final _note = TextEditingController();
+  final _clean = TextEditingController();
+  final _film = TextEditingController();
   final _client = http.Client();
   DiscoveredServer? _scale;
   String? _scaleError;
@@ -49,6 +53,8 @@ class _WasteWeighDialogState extends State<WasteWeighDialog> {
     _client.close();
     _gross.dispose();
     _note.dispose();
+    _clean.dispose();
+    _film.dispose();
     super.dispose();
   }
 
@@ -113,7 +119,19 @@ class _WasteWeighDialogState extends State<WasteWeighDialog> {
     final delta =
         net == null ? null : ((net - expected) * 1000000).round() / 1000000;
     final difference = delta != null && delta.abs() > widget.bin.toleranceKg;
-    final valid = !_reading &&
+    final cycle = widget.bin.cycle!;
+    final split = cycle.split;
+    final unknown = expected - (split?.cleanKg ?? 0) - (split?.filmKg ?? 0);
+    final resolve = cycle.mixed && net != null &&
+        (delta != 0 || (unknown * 1000000).round() != 0);
+    final clean = wasteKgInput(_clean.text);
+    final film = wasteKgInput(_film.text);
+    final actual = resolve && clean != null && film != null
+        ? WasteSplit(clean, film) : null;
+    final balanced = !resolve || (actual != null && actual.valid &&
+        (actual.cleanKg * 1000000).round() + (actual.filmKg * 1000000).round() ==
+            (net * 1000000).round());
+    final valid = balanced && !_reading &&
         _warehouseId != null &&
         net != null &&
         (!difference || _note.text.trim().isNotEmpty);
@@ -199,6 +217,31 @@ class _WasteWeighDialogState extends State<WasteWeighDialog> {
                 title: Text('Qayd etilgan: ${wasteKgLabel(expected)}'),
                 subtitle: Text('Bo‘sh quti: ${wasteKgLabel(tare)}'),
               ),
+            if (split != null) ...[
+              const SizedBox(height: 12),
+              const Text('Qayd etilgan chiqindi'),
+              WasteMaterialRows(split: split, mode: cycle.wasteMode, otherKg: unknown),
+            ],
+            if (resolve) ...[
+              const SizedBox(height: 12),
+              Text('Turlar bo‘yicha haqiqiy vaznni kiriting. Sof vazn ${wasteKgLabel(net)}.'),
+              for (final (key, controller, label) in [
+                ('actual-clean', _clean, 'Toza atxot'),
+                ('actual-film', _film, 'Plyonka atxot'),
+              ]) ...[
+                const SizedBox(height: 10),
+                TextField(
+                  key: ValueKey(key),
+                  controller: controller,
+                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                  decoration: appSurfaceInputDecoration(context, labelText: '$label (kg)'),
+                  onChanged: (_) => setState(() {}),
+                ),
+              ],
+              if (!balanced && _clean.text.isNotEmpty && _film.text.isNotEmpty)
+                Text('Miqdorlar sof vaznga mos kelmadi.',
+                    style: TextStyle(color: Theme.of(context).colorScheme.error)),
+            ],
             if (difference) ...[
               const SizedBox(height: 12),
               Text(
@@ -235,6 +278,7 @@ class _WasteWeighDialogState extends State<WasteWeighDialog> {
                       _source,
                       _note.text.trim(),
                       _warehouseId!,
+                      actual,
                     ),
                   )
               : null,

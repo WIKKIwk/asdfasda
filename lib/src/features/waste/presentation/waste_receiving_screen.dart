@@ -338,6 +338,7 @@ class _WasteReceivingScreenState extends State<WasteReceivingScreen> {
           bin: bin,
           warehouseId: result.warehouseId,
           grossKg: result.grossKg,
+          actualSplit: result.actualSplit,
           source: result.source,
           note: result.note,
         );
@@ -437,9 +438,13 @@ class _WasteReceivingScreenState extends State<WasteReceivingScreen> {
                         title: Text(cycle.apparatusName.isEmpty
                             ? cycle.apparatusId
                             : cycle.apparatusName),
-                        subtitle:
-                            Text(wasteWhen(historyContext, cycle.openedAt)),
-                        trailing: Text(wasteKgLabel(cycle.expectedKg)),
+                        subtitle: Text([
+                          wasteWhen(historyContext, cycle.openedAt),
+                          if ((cycle.receipt?.split ?? cycle.split) case final split?)
+                            wasteBreakdown(split, cycle.wasteMode),
+                        ].join('\n')),
+                        trailing: cycle.split == null
+                            ? Text(wasteKgLabel(cycle.expectedKg)) : null,
                       ),
                     ),
                 ],
@@ -520,6 +525,7 @@ class _WasteReceivingScreenState extends State<WasteReceivingScreen> {
                 children: [
                   Text(bin.label,
                       style: Theme.of(context).textTheme.titleLarge),
+                  if (bin.wasteMode != null) Text(wasteModeLabel(bin.wasteMode)),
                   const SizedBox(height: 6),
                   Text(
                     '${wasteStatusLabel(bin.status)} · Tara ${wasteKgLabel(bin.tareKg)}',
@@ -600,16 +606,19 @@ class _WasteReceivingScreenState extends State<WasteReceivingScreen> {
                       title: item.label,
                       titleMaxLines: 2,
                       subtitle: [
-                        wasteStatusLabel(item.status),
-                        if (!item.configured &&
-                            item.status == WasteBinStatus.empty)
-                          'Biriktirilmagan',
-                        if (item.cycle?.apparatusName case final name?
-                            when name.isNotEmpty)
-                          name,
-                      ].join(' · '),
-                      subtitleMaxLines: 2,
-                      value: item.cycle == null
+                        [
+                          wasteStatusLabel(item.status),
+                          if (item.wasteMode != null) wasteModeLabel(item.wasteMode),
+                          if (!item.configured && item.status == WasteBinStatus.empty)
+                            'Biriktirilmagan',
+                          if (item.cycle?.apparatusName case final name? when name.isNotEmpty)
+                            name,
+                        ].join(' · '),
+                        if ((item.cycle?.receipt?.split ?? item.cycle?.split) case final split?)
+                          wasteBreakdown(split, item.cycle?.wasteMode),
+                      ].join('\n'),
+                      subtitleMaxLines: item.cycle?.split == null ? 2 : 5,
+                      value: item.cycle == null || item.cycle?.split != null
                           ? ''
                           : wasteKgLabel(item.cycle!.expectedKg),
                       backgroundColor: item.code == bin?.code
