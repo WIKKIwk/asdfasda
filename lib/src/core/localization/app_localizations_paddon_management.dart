@@ -1,6 +1,42 @@
 part of 'app_localizations.dart';
 
 const _paddonManagementTranslations = {
+  'rezka.net.title': {
+    'uz': 'Rezka — kirim vaznidan ortiq chiqimni bloklash',
+    'en': 'Cutting — block output above the input weight',
+    'ru': 'Резка — блокировать выпуск сверх входного веса',
+    'ur': 'کٹائی — وصول شدہ وزن سے زیادہ پیداوار روکیں',
+  },
+  'rezka.net.description': {
+    'uz': 'Yoqilsa, jami chiqim netto vazni skanerlangan kirim netto vaznidan oshganda chiqim bloklanadi. O‘chirilsa, har safar ogohlantirish chiqadi va ishchi chiqimni tasdiqlashi mumkin.',
+    'en': 'When enabled, total net output cannot exceed scanned net input. When disabled, workers must confirm each overrun.',
+    'ru': 'Если включено, суммарный вес нетто выпуска не может превышать вес нетто отсканированных рулонов. Если выключено, работник подтверждает каждое превышение.',
+    'ur': 'فعال ہونے پر خالص پیداوار اسکین شدہ خالص وزن سے زیادہ نہیں ہو سکتی۔ بند ہونے پر ہر بار اضافی وزن کی تصدیق ضروری ہے۔',
+  },
+  'rezka.net.load_failed': {
+    'uz': 'Rezka vazn nazorati sozlamasi yuklanmadi.',
+    'en': 'Could not load the cutting weight setting.',
+    'ru': 'Не удалось загрузить настройку контроля веса резки.',
+    'ur': 'کٹائی کے وزن کی ترتیب لوڈ نہیں ہو سکی۔',
+  },
+  'rezka.net.save_failed': {
+    'uz': 'Rezka vazn nazorati sozlamasi saqlanmadi.',
+    'en': 'Could not save the cutting weight setting.',
+    'ru': 'Не удалось сохранить настройку контроля веса резки.',
+    'ur': 'کٹائی کے وزن کی ترتیب محفوظ نہیں ہو سکی۔',
+  },
+  'rezka.net.warning': {
+    'uz': 'Kirim netto vazni  {input}\nAvvalgi chiqim  {used}\nHozirgi chiqim  {requested}\nJami chiqim  {total}\nOrtiqcha chiqim  {overrun}\n\nHar bir yangi rulonni ishlatishdan oldin QR kodini skanerlang.',
+    'en': 'Net input  {input}\nPrevious output  {used}\nCurrent output  {requested}\nTotal output  {total}\nExcess  {overrun}\n\nScan each new roll’s QR code before using it.',
+    'ru': 'Вход нетто  {input}\nВыпущено  {used}\nСейчас  {requested}\nИтого  {total}\nПревышение  {overrun}\n\nСканируйте QR-код каждого нового рулона перед работой.',
+    'ur': 'خالص وصولی  {input}\nپچھلی پیداوار  {used}\nموجودہ پیداوار  {requested}\nکل پیداوار  {total}\nاضافی وزن  {overrun}\n\nہر نئے رول کا QR کوڈ استعمال سے پہلے اسکین کریں۔',
+  },
+  'rezka.net.confirm': {
+    'uz': 'Baribir tasdiqlash',
+    'en': 'Confirm anyway',
+    'ru': 'Всё равно подтвердить',
+    'ur': 'پھر بھی تصدیق کریں',
+  },
   'qolip.start.settings.title': {
     'uz': 'Bosmachilar qoliplarni skan qilmasdan ish boshlashi',
     'en': 'Printing operators can start without scanning molds',

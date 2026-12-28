@@ -30,6 +30,7 @@ extension MobileApiAdminQueueActionResultBackend on MobileApi {
     int? rezkaRecordFrameIndex,
     String pauseId = '',
     String rollCycleId = '',
+    String? rezkaNetConfirmation,
     String rezkaOutputCycle = '',
     String rezkaExpectedEpoch = '',
     List<int> rezkaExpectedKadrCounts = const [],
@@ -55,6 +56,9 @@ extension MobileApiAdminQueueActionResultBackend on MobileApi {
     String issueNote = '',
     required String trimmedIssueNote,
   }) async {
+    final rezkaScope = rezkaNetConfirmation != null || rezkaRecordFrameIndex != null
+        ? currentSessionReadScope()
+        : null;
     final trimmedBarcode = materialBarcode.trim();
     final trimmedQolipCode = qolipCode.trim();
     final trimmedQolipCodes = <String>[];
@@ -113,6 +117,9 @@ extension MobileApiAdminQueueActionResultBackend on MobileApi {
         ? await _PendingRoll.remember(apparatus, orderId, rollCycleId)
         : null;
     Future<http.Response> send() {
+      if (rezkaScope != null && rezkaScope != currentSessionReadScope()) {
+        throw const MobileApiException(code: 'session_scope_changed', message: '');
+      }
       checkResumeScope();
       pending?.checkScope();
       return _post(
@@ -171,6 +178,8 @@ extension MobileApiAdminQueueActionResultBackend on MobileApi {
           if (rezkaFrames.isNotEmpty) 'rezka_frames': rezkaFrames,
           if (rezkaRecordFrameIndex != null)
             'rezka_record_frame_index': rezkaRecordFrameIndex,
+          if (rezkaNetConfirmation != null)
+            'rezka_net_confirmation': rezkaNetConfirmation,
           if (rezkaOutputCycle.isNotEmpty)
             'rezka_output_cycle': rezkaOutputCycle,
           if (rezkaExpectedEpoch.isNotEmpty)

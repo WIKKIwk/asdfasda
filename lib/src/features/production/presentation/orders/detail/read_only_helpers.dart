@@ -223,6 +223,7 @@ bool _queueActionShouldClearStartInputProgress({
 }
 
 _ReadOnlyQueueActionRequest _readOnlyQueueActionRequest({
+  String? rezkaNetConfirmation,
   required _PreparedReadOnlyQueueAction prepared,
   required ProductionMapSaved order,
   required String action,
@@ -276,6 +277,7 @@ _ReadOnlyQueueActionRequest _readOnlyQueueActionRequest({
     finishedGoodsMeter: progressInput?.finishedGoodsMeter,
     pauseId: pauseId,
     rollCycleId: rollCycleId,
+    rezkaNetConfirmation: rezkaNetConfirmation,
     rezkaOutputCycle: progressInput?.rezkaOutputCycle ?? '',
     rezkaFrames: [
       for (final frame in progressInput?.rezkaFrames ?? const [])

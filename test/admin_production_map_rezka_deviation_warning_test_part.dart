@@ -2,6 +2,39 @@ part of 'admin_production_map_test_screen_test.dart';
 
 void _registerRezkaDeviationWarningTests() {
   for (final bulk in [false, true]) {
+    testWidgets('Rezka net warning asks again after cancel and confirms only the current ${bulk ? "group" : "card"}',
+        (tester) async {
+      await _withRezkaDeviationDialog(tester, savedFirst: false, run: (fixture) async {
+        fixture.warnWeight = true;
+        for (var i = 0; i < (bulk ? 4 : 1); i++) {
+          await fixture.fill(i);
+        }
+        Future<void> submit() => bulk ? fixture.confirm() : fixture.print(0);
+        await submit();
+        expect(find.textContaining('15 kg'), findsOneWidget);
+        expect(fixture.frames, isEmpty);
+        expect(fixture.finalActions, isEmpty);
+        await tester.tap(find.byKey(const ValueKey('rezka-net-cancel')));
+        await tester.pumpAndSettle();
+        expect(fixture.value(0, 'kg'), '20');
+        expect(fixture.reprints, 0);
+        expect(fixture.frames, isEmpty);
+        await submit();
+        expect(fixture.warnings, 2);
+        await tester.tap(find.byKey(const ValueKey('rezka-net-confirm')));
+        await tester.pumpAndSettle();
+        expect(bulk ? fixture.finalActions : fixture.saves, hasLength(1));
+        if (!bulk) {
+          await fixture.fill(1);
+          await fixture.print(1);
+          expect(fixture.warnings, 3);
+          expect(fixture.frames, hasLength(1));
+          await tester.tap(find.byKey(const ValueKey('rezka-net-cancel')));
+          await tester.pumpAndSettle();
+        }
+      });
+    });
+
     testWidgets('Rezka net limit preserves editable ${bulk ? "group" : "card"}',
         (tester) async {
       await _withRezkaDeviationDialog(tester, savedFirst: false,
@@ -551,6 +584,8 @@ class _RezkaDeviationFixture {
   int? referenceFrameIndex;
   final saves = <Map<String, dynamic>>[];
   final finalActions = <Map<String, dynamic>>[];
+  var warnWeight = false;
+  var warnings = 0;
   var rejectWeight = false;
   var reprints = 0;
   var printerSelections = 0;
@@ -724,6 +759,19 @@ Future<void> _withRezkaDeviationDialog(WidgetTester tester,
     }
     final body = jsonDecode(request.body) as Map<String, dynamic>;
     if (request.url.path.endsWith('/queue-action')) {
+      if (fixture.warnWeight) {
+        if (body['rezka_net_confirmation'] == null) {
+          fixture.warnings++;
+          return http.Response(jsonEncode({
+            'error': 'rezka_net_confirmation_required',
+            'wip_balance': {
+              'input': 100, 'used': 105, 'remaining': -5, 'requested': 10,
+              'overrun': 15, 'confirmation_id': 'a' * 64,
+            }
+          }), 409);
+        }
+        expect(body['rezka_net_confirmation'], 'a' * 64);
+      }
       if (fixture.rejectWeight) {
         return http.Response('{"error":"rezka_net_limit_exceeded","wip_balance":{"input":100,"used":98,"remaining":2,"requested":10}}', 409);
       }

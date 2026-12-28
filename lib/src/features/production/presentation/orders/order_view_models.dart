@@ -32,6 +32,7 @@ class _ReadOnlyQueueActionRequest {
     this.rezkaFrames = const [],
     this.pauseId = '',
     this.rollCycleId = '',
+    this.rezkaNetConfirmation,
     this.rezkaOutputCycle = '',
     this.uom = '',
     this.qrPayload = '',
@@ -76,6 +77,7 @@ class _ReadOnlyQueueActionRequest {
   final List<Map<String, dynamic>> rezkaFrames;
   final String pauseId;
   final String rollCycleId;
+  final String? rezkaNetConfirmation;
   final String rezkaOutputCycle;
   final String uom;
   final String qrPayload;

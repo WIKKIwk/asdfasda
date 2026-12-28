@@ -29,6 +29,7 @@ extension MobileApiAdminQueueActionResult on MobileApi {
     int? rezkaRecordFrameIndex,
     String pauseId = '',
     String rollCycleId = '',
+    String? rezkaNetConfirmation,
     String rezkaOutputCycle = '',
     String rezkaExpectedEpoch = '',
     List<int> rezkaExpectedKadrCounts = const [],
@@ -53,7 +54,8 @@ extension MobileApiAdminQueueActionResult on MobileApi {
     bool freezeWithIssue = false,
     String issueNote = '',
   }) async {
-    final requestScope = rollCycleId.isNotEmpty ||
+    final requestScope = rollCycleId.isNotEmpty || rezkaNetConfirmation != null ||
+            rezkaRecordFrameIndex != null ||
             (action == 'resume' && pauseId.isNotEmpty)
         ? currentSessionReadScope()
         : null;
@@ -184,6 +186,7 @@ extension MobileApiAdminQueueActionResult on MobileApi {
       rezkaRecordFrameIndex: rezkaRecordFrameIndex,
       pauseId: pauseId,
       rollCycleId: rollCycleId,
+      rezkaNetConfirmation: rezkaNetConfirmation,
       rezkaOutputCycle: rezkaOutputCycle,
       rezkaExpectedEpoch: rezkaExpectedEpoch,
       rezkaExpectedKadrCounts: rezkaExpectedKadrCounts,

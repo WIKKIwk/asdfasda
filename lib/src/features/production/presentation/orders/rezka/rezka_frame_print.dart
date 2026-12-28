@@ -351,14 +351,18 @@ extension _RezkaFramePrint on _ProgressQtyDialogState {
       // Another device may have printed or resolved this card while the note
       // dialog was open. A saved card cannot be converted into an issue.
       if (latest.frameAt(index) != null) return;
-      final result = await MobileApi.instance.adminApparatusQueueActionResult(
-        apparatus: widget.apparatus,
-        orderId: widget.order.map.id,
-        action: 'roll_complete',
-        rezkaRecordFrameIndex: index + 1,
-        rezkaOutputCycle: latest.cycleId,
-        rezkaFrames: [_RezkaFrameInput(issueNote: note).toJson()],
-        uom: 'm',
+      final result = await _submitWithRezkaWarning(
+        context,
+        (proof) => MobileApi.instance.adminApparatusQueueActionResult(
+          rezkaNetConfirmation: proof,
+          apparatus: widget.apparatus,
+          orderId: widget.order.map.id,
+          action: 'roll_complete',
+          rezkaRecordFrameIndex: index + 1,
+          rezkaOutputCycle: latest.cycleId,
+          rezkaFrames: [_RezkaFrameInput(issueNote: note).toJson()],
+          uom: 'm',
+        ),
       );
       if (!mounted) return;
       final report = result.rezkaOutputReport;
@@ -627,22 +631,26 @@ extension _RezkaFramePrint on _ProgressQtyDialogState {
           throw const MobileApiException(
               code: 'rezka_output_cycle_conflict', message: '');
         }
-        final result = await MobileApi.instance.adminApparatusQueueActionResult(
-          apparatus: widget.apparatus,
-          orderId: widget.order.map.id,
-          action: 'roll_complete',
-          rezkaRecordFrameIndex: index + 1,
-          rezkaOutputCycle: _rezkaReport!.cycleId,
-          rezkaExpectedEpoch: _rezkaAtomicSaveEpoch,
-          rezkaExpectedKadrCounts: _rezkaAtomicSaveEpoch.isEmpty
-              ? const []
-              : widget.rezkaOutputKadrCounts,
-          rezkaFrames: [input.toJson()],
-          uom: 'm',
-          driverUrl: savePrinter?.driverUrl ?? '',
-          printer: savePrinter?.printer ?? '',
-          printMode: savePrinter?.printMode ?? '',
-          printTransport: savePrinter?.transport ?? PrintTransport.wifi,
+        final result = await _submitWithRezkaWarning(
+          context,
+          (proof) => MobileApi.instance.adminApparatusQueueActionResult(
+            rezkaNetConfirmation: proof,
+            apparatus: widget.apparatus,
+            orderId: widget.order.map.id,
+            action: 'roll_complete',
+            rezkaRecordFrameIndex: index + 1,
+            rezkaOutputCycle: _rezkaReport!.cycleId,
+            rezkaExpectedEpoch: _rezkaAtomicSaveEpoch,
+            rezkaExpectedKadrCounts: _rezkaAtomicSaveEpoch.isEmpty
+                ? const []
+                : widget.rezkaOutputKadrCounts,
+            rezkaFrames: [input.toJson()],
+            uom: 'm',
+            driverUrl: savePrinter?.driverUrl ?? '',
+            printer: savePrinter?.printer ?? '',
+            printMode: savePrinter?.printMode ?? '',
+            printTransport: savePrinter?.transport ?? PrintTransport.wifi,
+          ),
         );
         if (!mounted || _progressReadScope != currentSessionReadScope()) return;
         final report = result.rezkaOutputReport;
@@ -771,12 +779,13 @@ extension _RezkaFramePrint on _ProgressQtyDialogState {
   bool _applyRezkaMeasurementError(Object error) {
     if (!mounted || error is! MobileApiException) return false;
     final overLimit = error.code == 'rezka_net_limit_exceeded';
+    final warning = error.code == 'rezka_net_confirmation_required';
     final mode = error.diagnostics['include_bobina_in_net'];
-    if (!overLimit && (error.code != 'rezka_bobina_mode_changed' || mode is! bool)) {
+    if (!overLimit && !warning && (error.code != 'rezka_bobina_mode_changed' || mode is! bool)) {
       return false;
     }
     _updateRezkaPrint(() {
-      if (!overLimit) _rezkaBobinaMode = mode as bool;
+      if (!overLimit && !warning) _rezkaBobinaMode = mode as bool;
       // Discard queued requests with rejected measurements. Leave unsaved
       // fields editable and keep the QR of every already committed card.
       for (final request in _rezkaPrintQueue) {
@@ -788,8 +797,8 @@ extension _RezkaFramePrint on _ProgressQtyDialogState {
     });
     if (overLimit) unawaited(_showWipLimit(context, error));
     _setCompletionError(
-      overLimit
-          ? context.l10n.productionErrorMessage(error.code)
+      overLimit || warning
+          ? context.l10n.productionErrorMessage('rezka_net_limit_exceeded')
           : context.l10n.productionText(mode == true
               ? 'worker.rezka.bobina_mode.total_weight'
               : 'worker.rezka.bobina_mode.tare_required'),

@@ -36,6 +36,8 @@ Widget _app() => const MaterialApp(
     home: AdminAdditionalSettingsScreen());
 
 void main() {
+  late bool rezkaStrict;
+  late int rezkaWrites;
   late bool enabled;
   late bool workerVisibility;
   late bool failWrite;
@@ -54,6 +56,8 @@ void main() {
   setUp(() {
     AppSession.instance.token = 'token';
     AppSession.instance.profile = _profile(UserRole.admin);
+    rezkaStrict = false;
+    rezkaWrites = 0;
     enabled = false;
     workerVisibility = false;
     failWrite = false;
@@ -70,6 +74,18 @@ void main() {
     failQolipRead = false;
     client = MockClient((request) async {
       expect(request.headers['Authorization'], 'Bearer token');
+      if (request.url.path.endsWith('/rezka-net-settings')) {
+        expect(AppSession.instance.profile?.role, UserRole.admin);
+        if (request.method == 'PUT') {
+          rezkaWrites++;
+          if (failWrite) return http.Response('{}', 500);
+          expect(jsonDecode(request.body), {'strict': !rezkaStrict});
+          rezkaStrict = !rezkaStrict;
+        } else {
+          expect(request.method, 'GET');
+        }
+        return http.Response(jsonEncode({'ok': true, 'strict': rezkaStrict}), 200);
+      }
       if (request.url.path.endsWith('/qolip-start-settings')) {
         if (request.method == 'PUT') {
           qolipWrites++;
@@ -165,6 +181,27 @@ void main() {
     expect(AppRouter.canOpenRoute(AppRoutes.adminAdditionalSettings), isFalse);
   });
 
+  testWidgets('only admin changes the Rezka net limit and failed saves restore it',
+      (tester) async {
+    final toggle = find.byKey(const ValueKey('rezka-net-strict-switch'));
+    await http.runWithClient(() async {
+      await tester.pumpWidget(_app());
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(toggle, 180);
+      await tester.ensureVisible(toggle);
+      await tester.pumpAndSettle();
+      expect(tester.widget<SwitchListTile>(toggle).value, isFalse);
+      for (final fail in [false, true, false]) {
+        failWrite = fail;
+        await tester.tap(toggle);
+        await tester.pumpAndSettle();
+        expect(tester.widget<SwitchListTile>(toggle).value, rezkaStrict);
+        expect(rezkaStrict, rezkaWrites != 3);
+      }
+      expect(rezkaWrites, 3);
+    }, () => client);
+  });
+
   testWidgets('brigader can save every existing additional settings card',
       (tester) async {
     AppSession.instance.profile = SessionProfile.fromJson({
@@ -195,6 +232,7 @@ void main() {
       expect(workerVisibility, isTrue);
       expect(printWipLabels, isFalse);
       expect(printFilmLabels, isFalse);
+      expect(find.byKey(const ValueKey('rezka-net-strict-switch')), findsNothing);
       expect(automaticQolips, isTrue);
       expect(updateWrites, 1);
       expect(writes, 1);

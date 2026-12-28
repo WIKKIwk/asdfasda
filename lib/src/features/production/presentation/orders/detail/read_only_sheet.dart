@@ -1788,9 +1788,10 @@ class _ReadOnlyOrderDetailSheetState extends State<_ReadOnlyOrderDetailSheet>
       _lastQueueActionPrintFailed = false;
     });
     try {
-      final states = await prepared
+      final states = await _submitWithRezkaWarning(context, (proof) => prepared
           .onQueueAction(
             _readOnlyQueueActionRequest(
+              rezkaNetConfirmation: proof,
               prepared: prepared,
               order: widget.order,
               action: action,
@@ -1819,7 +1820,7 @@ class _ReadOnlyOrderDetailSheetState extends State<_ReadOnlyOrderDetailSheet>
               printPreflightHoldId: preflightHoldId,
             ),
           )
-          .timeout(_queueActionUiTimeout);
+          .timeout(_queueActionUiTimeout));
       if (!mounted || !_materialContextIsCurrent(actionOrderId, actionApparatus) ||
           _detailReadScope != currentSessionReadScope()) {
         return false;
@@ -1977,7 +1978,8 @@ class _ReadOnlyOrderDetailSheetState extends State<_ReadOnlyOrderDetailSheet>
       }
       if (surfaceRezkaMeasurementError &&
           error is MobileApiException &&
-          const {'rezka_bobina_mode_changed', 'rezka_net_limit_exceeded'}
+          const {'rezka_bobina_mode_changed', 'rezka_net_limit_exceeded',
+              'rezka_net_confirmation_required'}
               .contains(error.code)) {
         rethrow;
       }

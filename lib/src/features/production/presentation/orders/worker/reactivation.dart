@@ -214,6 +214,51 @@ Future<bool> _moveWip(BuildContext context, AdminProgressBatch batch) async {
   return true;
 }
 
+// Keep the dialog outside the request timeout. Consent belongs to this write
+// only. Never replay a timeout, a hard limit, or an action from another account.
+Future<T> _submitWithRezkaWarning<T>(
+    BuildContext context, Future<T> Function(String? proof) submit) async {
+  final scope = currentSessionReadScope();
+  try {
+    return await submit(null);
+  } on MobileApiException catch (error) {
+    if (error.statusCode != 409 ||
+        error.code != 'rezka_net_confirmation_required' ||
+        !context.mounted || scope != currentSessionReadScope()) {
+      rethrow;
+    }
+    final balance = error.diagnostics['wip_balance'];
+    if (balance is! Map) rethrow;
+    final proof = balance['confirmation_id'];
+    if (proof is! String || !RegExp(r'^[a-f0-9]{64}$').hasMatch(proof)) {
+      rethrow;
+    }
+    final values = <String, String>{};
+    String kg(num n) => '${formatRawQuantity(n.toDouble())} kg';
+    for (final key in ['input', 'used', 'requested', 'overrun']) {
+      final value = balance[key];
+      if (value is! num || !value.isFinite || value < 0) rethrow;
+      values[key] = kg(value);
+    }
+    values['total'] = kg((balance['used'] as num) + (balance['requested'] as num));
+    final l10n = context.l10n;
+    final accepted = await showM3ConfirmDialog(
+      context: context,
+      title: l10n.productionText('worker.wip_move.limit'),
+      message: l10n.productionText('rezka.net.warning', values: values),
+      cancelLabel: l10n.productionText('worker.cancel_start.back'),
+      confirmLabel: l10n.productionText('rezka.net.confirm'),
+      cancelButtonKey: const ValueKey('rezka-net-cancel'),
+      confirmButtonKey: const ValueKey('rezka-net-confirm'),
+      verticalActions: true,
+    );
+    if (accepted != true || !context.mounted || scope != currentSessionReadScope()) {
+      rethrow;
+    }
+    return submit(proof);
+  }
+}
+
 Future<void> _showWipLimit(BuildContext context, MobileApiException error) {
   final l10n = context.l10n;
   final values = error.diagnostics['wip_balance'];

@@ -139,6 +139,7 @@ Future<AdminApparatusQueueActionResult> _submitAdminApparatusQueueAction(
     rezkaFrames: request.rezkaFrames,
     pauseId: request.pauseId,
     rollCycleId: request.rollCycleId,
+    rezkaNetConfirmation: request.rezkaNetConfirmation,
     rezkaOutputCycle: request.rezkaOutputCycle,
     uom: request.uom,
     qrPayload: request.qrPayload,

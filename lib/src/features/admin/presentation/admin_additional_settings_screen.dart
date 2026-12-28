@@ -8,6 +8,8 @@ import '../../../core/session/session_read_scope.dart';
 import '../../../core/widgets/feedback/m3_confirm_dialog.dart';
 import '../../../core/widgets/shell/app_loading_indicator.dart';
 import '../../../core/widgets/shell/app_retry_state.dart';
+import '../../../core/widgets/cards/switch_settings_card.dart';
+import 'widgets/remote_switch_settings_card.dart';
 import 'widgets/admin_app_update_settings_card.dart';
 import 'widgets/admin_lamination_settings_card.dart';
 import 'widgets/admin_qolip_start_settings_card.dart';
@@ -162,9 +164,35 @@ class _AdminAdditionalSettingsScreenState
                         )),
                         if (!_rezkaMaster) const AdminLaminationSettingsCard(),
                         if (!_rezkaMaster) const AdminQolipStartSettingsCard(),
+                        if (AppSession.instance.profile?.role == UserRole.admin)
+                          const _RezkaNetSettingsCard(),
                         if (_saving) const LinearProgressIndicator(),
                       ]);
                 },
               ),
       );
+}
+
+class _RezkaNetSettingsCard extends StatelessWidget {
+  const _RezkaNetSettingsCard();
+
+  @override
+  Widget build(BuildContext context) {
+    String text(String key) => context.l10n.productionText('rezka.net.$key');
+    return RemoteSwitchSettingsCard<bool>(
+      read: MobileApi.instance.rezkaNetStrict,
+      loadError: text('load_failed'),
+      saveError: text('save_failed'),
+      settings: (value, save) => [
+        SwitchSetting(
+          key: const ValueKey('rezka-net-strict-switch'),
+          title: text('title'),
+          subtitle: text('description'),
+          value: value,
+          onChanged: (strict) =>
+              save(() => MobileApi.instance.rezkaNetStrict(strict: strict)),
+        ),
+      ],
+    );
+  }
 }
