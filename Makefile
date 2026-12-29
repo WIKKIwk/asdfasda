@@ -115,26 +115,34 @@ dev-ws-proxy-up:
 dev-api-proxy-up:
 	@mkdir -p garbage
 	@if [ "$(API_URL)" != '$(TEST_API_URL)' ] && [ "$(API_URL)" != '$(PRODUCTION_API_URL)' ]; then exit 0; fi; \
-	if curl -fsS http://127.0.0.1:39120/__accord_proxy_healthz 2>/dev/null | grep -q 'accord-dev-api-proxy-v[123]"'; then \
-		pid=$$(cat garbage/.dev_api_proxy.pid 2>/dev/null); \
-		case "$$pid" in ''|*[!0-9]*) echo 'Stop the old development API bridge before running the preview' >&2; exit 1;; esac; \
+	health=http://127.0.0.1:39120/__accord_proxy_healthz; \
+	sources=$$(cksum tools/runtime/dev_api_proxy.dart lib/src/core/network/preview_api_routes.dart) || exit 1; \
+	revision=$$(printf '%s' "$$sources" | cksum | awk '{print $$1}'); \
+	expected=$$(printf '{"service":"accord-dev-api-proxy-v5-%s"}' "$$revision"); \
+	current=$$(curl -fsS --max-time 2 "$$health" 2>/dev/null); \
+	if [ "$$current" = "$$expected" ]; then exit 0; fi; \
+	if printf '%s' "$$current" | grep -q '^{"service":"accord-dev-api-proxy-v[0-9-]*"}$$'; then \
+		if command -v lsof >/dev/null 2>&1; then \
+			pid=$$(lsof -nP -t -iTCP:39120 -sTCP:LISTEN 2>/dev/null); \
+		else \
+			pid=$$(cat garbage/.dev_api_proxy.pid 2>/dev/null); \
+		fi; \
+		case "$$pid" in ''|*[!0-9]*) echo 'Could not identify the old development API bridge' >&2; exit 1;; esac; \
 		if ! ps -p "$$pid" -o command= | grep -Fq 'tools/runtime/dev_api_proxy.dart' || ! kill "$$pid"; then \
 			echo 'Could not stop the old development API bridge' >&2; exit 1; \
 		fi; \
 		for attempt in 1 2 3 4 5; do \
-			if ! curl -fsS http://127.0.0.1:39120/__accord_proxy_healthz >/dev/null 2>&1; then break; fi; \
+			if ! curl -fsS --max-time 2 "$$health" >/dev/null 2>&1; then break; fi; \
 			sleep 1; \
 		done; \
 	fi; \
-	if ! curl -fsS http://127.0.0.1:39120/__accord_proxy_healthz 2>/dev/null | grep -q 'accord-dev-api-proxy-v4"'; then \
-		nohup "$(DART_BIN)" tools/runtime/dev_api_proxy.dart >garbage/dev_api_proxy.log 2>&1 < /dev/null & \
-		echo $$! >garbage/.dev_api_proxy.pid; \
-		for attempt in 1 2 3 4 5; do \
-			if curl -fsS http://127.0.0.1:39120/__accord_proxy_healthz 2>/dev/null | grep -q 'accord-dev-api-proxy-v4"'; then exit 0; fi; \
-			sleep 1; \
-		done; \
-		echo 'Development API bridge failed; see garbage/dev_api_proxy.log' >&2; exit 1; \
-	fi
+	ACCORD_PROXY_REVISION="$$revision" python3 -c 'import subprocess, sys; print(subprocess.Popen(sys.argv[1:], start_new_session=True, stdin=subprocess.DEVNULL, stdout=open("garbage/dev_api_proxy.log","wb"), stderr=subprocess.STDOUT).pid)' \
+		"$(DART_BIN)" tools/runtime/dev_api_proxy.dart >garbage/.dev_api_proxy.pid || exit 1; \
+	for attempt in $$(seq 1 15); do \
+		if [ "$$(curl -fsS --max-time 2 "$$health" 2>/dev/null)" = "$$expected" ]; then exit 0; fi; \
+		sleep 1; \
+	done; \
+	echo 'Development API bridge failed; see garbage/dev_api_proxy.log' >&2; exit 1
 
 # Release APKs: arm64-v8a only (typical phones); no universal/fat APK.
 FLUTTER_APK_RELEASE_FLAGS := --release --target-platform android-arm64

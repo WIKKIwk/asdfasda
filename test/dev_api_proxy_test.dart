@@ -202,6 +202,45 @@ void main() {
     }
   });
 
+  test('local login allows and forwards the device header exactly once',
+      () async {
+    const origin = 'http://127.0.0.1:44456';
+    const device = 'synthetic-device';
+    var calls = 0;
+    final (_, bridge, client) = await setup((request) async {
+      calls++;
+      expect(request.method, 'POST');
+      expect(request.headers.value('x-accord-device'), device);
+      await request.drain<void>();
+      await request.response.close();
+    });
+    final target =
+        Uri.parse('http://127.0.0.1:${bridge.port}/v1/mobile/auth/login');
+    final check = await client.openUrl('OPTIONS', target);
+    check.headers
+      ..set('origin', origin)
+      ..set('access-control-request-method', 'POST')
+      ..set('access-control-request-headers', 'content-type,x-accord-device');
+    final allowed = await check.close();
+    await allowed.drain<void>();
+    expect(allowed.statusCode, 204);
+    expect(allowed.headers.value('access-control-allow-origin'), origin);
+    expect(allowed.headers.value('access-control-allow-headers')!.split(','),
+        containsAll(['content-type', 'x-accord-device']));
+    expect(calls, 0);
+
+    final login = await client.postUrl(target);
+    login.headers
+      ..set('origin', origin)
+      ..set('content-type', 'application/json')
+      ..set('x-accord-device', device);
+    login.write('{}');
+    final response = await login.close();
+    await response.drain<void>();
+    expect(response.headers.value('access-control-allow-origin'), origin);
+    expect(calls, 1);
+  });
+
   test('preflight only allows local preview origins without querying core',
       () async {
     var calls = 0;

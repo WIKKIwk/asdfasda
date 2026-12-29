@@ -6,7 +6,9 @@ import 'dart:io';
 import 'package:accord_mobile_v2/src/core/network/preview_api_routes.dart';
 
 const devApiProxyPort = 39120;
-const devApiProxyService = 'accord-dev-api-proxy-v4';
+// make run reuses a running bridge only while its sources still match.
+final devApiProxyService =
+    'accord-dev-api-proxy-v5-${Platform.environment['ACCORD_PROXY_REVISION'] ?? '0'}';
 const _loopbackHosts = {'127.0.0.1', 'localhost', '::1'};
 const _hopHeaders = {
   'connection',
@@ -85,7 +87,7 @@ void _cors(HttpRequest request) {
     ..set('access-control-allow-methods',
         'GET,HEAD,POST,PUT,PATCH,DELETE,OPTIONS')
     ..set('access-control-allow-headers',
-        'authorization,content-length,content-range,content-type,idempotency-key,x-file-name,x-backup-filename,x-preparation-section,x-preparation-master,x-director-workspace,range,if-none-match,prefer')
+        'authorization,content-length,content-range,content-type,idempotency-key,x-accord-device,x-file-name,x-backup-filename,x-preparation-section,x-preparation-master,x-director-workspace,range,if-none-match,prefer')
     ..set('access-control-expose-headers',
         'accept-ranges,content-length,content-range,content-type,content-disposition,location,etag,preference-applied,x-request-id,x-production-epoch,x-production-revision,x-preparation-scope,x-preparation-version');
 }
