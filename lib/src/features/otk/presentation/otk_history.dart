@@ -11,14 +11,18 @@ import '../../../core/widgets/lists/m3_segmented_list.dart';
 import '../../../core/widgets/shell/app_shell.dart';
 import '../../shared/presentation/widgets/worker_wip_details_sheet.dart';
 
-Future<void> showOtkHistory(BuildContext context, String orderId) =>
+Future<void> showOtkHistory(BuildContext context, String orderId,
+        {bool canPrint = false, String? orderLabel}) =>
     Navigator.of(context).push<void>(MaterialPageRoute(
         builder: (_) => AppShell(
             title: 'OTK andozalari',
-            subtitle: orderId,
+            subtitle: orderLabel ?? orderId,
             contentPadding: const EdgeInsets.symmetric(horizontal: 2),
             nativeTopBar: true,
-            child: OtkHistory(orderId: orderId, canPrint: false))));
+            child: OtkHistory(
+                orderId: orderId,
+                canPrint: canPrint,
+                showOrder: orderLabel == null))));
 
 String otkError(Object error) => error is MobileApiException
     ? error.message

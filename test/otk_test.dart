@@ -158,6 +158,30 @@ void main() {
             }));
   });
 
+  test('OTK sample pages use order offsets and reject invalid groups',
+      () async {
+    final api = MobileApi.instance;
+    await http.runWithClient(() async {
+      final page = await api.otkOrders(withSamples: true, offset: 50);
+      expect(page.sampleCounts, {'zakaz-42': 99});
+      expect(page.orders.single.map.id, 'zakaz-42');
+      await expectLater(
+          api.otkOrders(withSamples: true), throwsFormatException);
+    },
+        () => MockClient((req) async {
+              expect(req.method, 'GET');
+              expect(req.url.path, '/v1/mobile/otk/orders');
+              expect(req.url.queryParameters['with_samples'], 'true');
+              final nextPage = req.url.queryParameters['offset'] == '50';
+              return response({
+                'orders': [
+                  {...order, 'sample_count': nextPage ? 99 : 0}
+                ],
+                'machines': <String, String>{}
+              });
+            }));
+  });
+
   test('reject wrong order history and account changes before write', () async {
     await http.runWithClient(() async {
       await expectLater(MobileApi.instance.otkSamples(orderId: 'zakaz-99'),
@@ -267,17 +291,41 @@ void main() {
       expect(queries.last['apparatus'], machine);
       await tester.tap(find.text('Andozalar'));
       await tester.pumpAndSettle();
-      expect(find.byType(AppSearchField), findsNothing);
+      expect(search, findsOneWidget);
+      expect(queries.last['with_samples'], 'true');
+      expect(tester.widget<AppSearchField>(search).controller.text, isEmpty);
+      expect(find.byType(HistoryEventRow), findsNothing);
+      final group = find.byKey(const ValueKey('opened-order-zakaz-42'));
+      expect(group, findsOneWidget);
+      expect(find.text('Accord · 2 ta andoza'), findsOneWidget);
+      checkGaps(group, find.byKey(const ValueKey('opened-order-zakaz-43')));
+      await tester.tap(find.text('Uskuna: Barchasi'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Bosma 8'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(EditableText), '0042');
+      await tester.pump(const Duration(milliseconds: 310));
+      await tester.pumpAndSettle();
+      expect(queries.last, containsPair('with_samples', 'true'));
+      expect(queries.last['q'], '0042');
+      expect(queries.last['apparatus'], machine);
+      expect(find.byKey(const ValueKey('opened-order-zakaz-43')), findsNothing);
+      await tester.tap(group);
+      await tester.pumpAndSettle();
+      expect(find.text('Andoza olish'), findsNothing);
       final samples = find.byType(HistoryEventRow);
       expect(samples, findsNWidgets(2));
-      expect(find.text('OTK-7 · №0042 · Paket'), findsOneWidget);
-      checkGaps(samples.first, samples.last);
+      expect(find.text('OTK-7'), findsOneWidget);
+      expect(find.text('OTK-6'), findsOneWidget);
       await tester.tap(samples.first);
       await tester.pumpAndSettle();
       expect(find.text('Andoza №7'), findsOneWidget);
       expect(find.text('Qayta chop etish'), findsOneWidget);
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(tester.widget<AppSearchField>(search).controller.text, '0042');
       await tester.drag(find.byType(TabBarView), const Offset(330, 0));
       await tester.pumpAndSettle();
       expect(tester.widget<AppSearchField>(search).controller.text, 'Paket');
@@ -299,6 +347,21 @@ void main() {
         () => MockClient((req) async {
               if (req.url.path.endsWith('/orders')) {
                 queries.add(req.url.queryParameters);
+                if (queries.last['with_samples'] == 'true') {
+                  return response({
+                    'orders': [
+                      {...order, 'sample_count': 2},
+                      if (queries.last['q'] == '')
+                        {
+                          ...order,
+                          'id': 'zakaz-43',
+                          'order_number': '0043',
+                          'sample_count': 1
+                        },
+                    ],
+                    'machines': {machine: 'Bosma 8'}
+                  });
+                }
                 return response({
                   'orders': [
                     order,
@@ -307,6 +370,7 @@ void main() {
                   'machines': {machine: 'Bosma 8'}
                 });
               }
+              expect(req.url.queryParameters['order_id'], 'zakaz-42');
               return response({
                 'samples': [
                   sample,

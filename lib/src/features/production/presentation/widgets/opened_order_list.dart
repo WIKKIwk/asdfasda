@@ -28,6 +28,7 @@ class OpenedOrderList extends StatelessWidget {
     super.key,
     this.asSliver = false,
     this.rowGap = 4,
+    this.countLabel,
     this.pendingOrders = const [],
     this.orderRows = const {},
     this.pendingRows = const [],
@@ -54,6 +55,7 @@ class OpenedOrderList extends StatelessWidget {
   final ValueChanged<AdminPendingOrderListRow>? onPendingRow;
   final bool asSliver;
   final double rowGap;
+  final String Function(ProductionMapSaved)? countLabel;
   final ValueChanged<PendingOrder>? onPendingOrder;
   final List<ProductionMapSaved> orders;
   final List<AdminApparatus> apparatusCatalog;
@@ -140,7 +142,8 @@ class OpenedOrderList extends StatelessWidget {
           map: order.map,
           customersByMapId: customerNameByMapId,
         ),
-        includeApparatusCount: summary == null,
+        includeApparatusCount: summary == null && countLabel == null,
+        countLabel: countLabel?.call(order),
         watermarks: summary != null
             ? _summaryOrderWatermarks(summary, apparatusCatalog, l10n)
             : _orderWatermarks(
@@ -193,6 +196,7 @@ class _OpenedOrderRow extends StatelessWidget {
     this.selected = false,
     this.marked = false,
     this.includeApparatusCount = true,
+    this.countLabel,
     required this.onInfo,
     required this.onLongPress,
   });
@@ -204,6 +208,7 @@ class _OpenedOrderRow extends StatelessWidget {
   final bool selected;
   final bool marked;
   final bool includeApparatusCount;
+  final String? countLabel;
   final VoidCallback? onInfo;
   final VoidCallback onLongPress;
 
@@ -214,12 +219,15 @@ class _OpenedOrderRow extends StatelessWidget {
     final map = order.map;
     final passed = tone == OrderCardTone.printPreflightPassed;
     final passedForeground = passed ? const Color(0xFF102A0B) : null;
-    final subtitle = openedOrderSubtitle(
-      map,
-      customerName: customerName,
-      includeApparatusCount: includeApparatusCount,
-      l10n: context.l10n,
-    );
+    final subtitle = [
+      openedOrderSubtitle(
+        map,
+        customerName: customerName,
+        includeApparatusCount: includeApparatusCount,
+        l10n: context.l10n,
+      ),
+      if (countLabel case final label?) label,
+    ].where((part) => part.isNotEmpty).join(' · ');
 
     final title = OpenedOrderTitleLine(
       map: map,

@@ -28,23 +28,36 @@ class OtkScreen extends StatefulWidget {
   State<OtkScreen> createState() => _OtkScreenState();
 }
 
+class _OtkOrdersTab {
+  _OtkOrdersTab({required this.withSamples});
+
+  final bool withSamples;
+  final search = TextEditingController();
+  final orders = <ProductionMapSaved>[];
+  final counts = <String, int>{};
+  Map<String, String> machines = const {};
+  Timer? debounce;
+  int version = 0, offset = 0;
+  bool loading = false, more = false, expanded = false;
+  String filter = '';
+  String? error;
+
+  void dispose() {
+    debounce?.cancel();
+    search.dispose();
+  }
+}
+
 class _OtkScreenState extends State<OtkScreen>
     with SingleTickerProviderStateMixin {
   late final TabController _tabs;
   final _scope = currentSessionReadScope();
-  final _search = TextEditingController();
   final _focus = FocusNode();
-  final _orders = <ProductionMapSaved>[];
-  Map<String, String> _machines = const {};
-  Timer? _debounce;
-  int _version = 0, _offset = 0, _historyVersion = 0;
-  bool _loading = false,
-      _more = false,
-      _expanded = false,
-      _history = false,
-      _scanning = false;
-  String _filter = '';
-  String? _error;
+  final _orders = _OtkOrdersTab(withSamples: false);
+  final _samples = _OtkOrdersTab(withSamples: true);
+  late _OtkOrdersTab _active = _orders;
+  bool _scanning = false;
+
   bool get _current =>
       mounted &&
       currentSessionReadScope() == _scope &&
@@ -54,66 +67,75 @@ class _OtkScreenState extends State<OtkScreen>
   void initState() {
     super.initState();
     _tabs = TabController(length: 2, vsync: this)..addListener(_changeTab);
-    _load();
+    _load(_orders);
   }
 
   void _changeTab() {
-    final history = _tabs.index == 1;
-    if (history == _history) return;
+    final next = _tabs.index == 1 ? _samples : _orders;
+    if (next == _active) return;
     _focus.unfocus();
-    setState(() => _history = history);
+    setState(() => _active = next);
+    if (next == _samples) _load(next);
   }
 
   @override
   void dispose() {
     _tabs.dispose();
-    _debounce?.cancel();
-    _search.dispose();
+    _orders.dispose();
+    _samples.dispose();
     _focus.dispose();
     super.dispose();
   }
 
   void _searchChanged(String value) {
-    _debounce?.cancel();
-    _version++;
+    final tab = _active;
+    tab.debounce?.cancel();
+    tab.version++;
     setState(() {
-      _orders.clear();
-      _more = false;
-      _loading = true;
-      _error = null;
+      tab.orders.clear();
+      tab.more = false;
+      tab.loading = true;
+      tab.error = null;
     });
-    _debounce = Timer(const Duration(milliseconds: 300), _load);
+    tab.debounce = Timer(const Duration(milliseconds: 300), () => _load(tab));
   }
 
-  Future<void> _load({bool append = false}) async {
+  Future<void> _load(_OtkOrdersTab tab, {bool append = false}) async {
     if (!mounted || !_current) return;
-    _debounce?.cancel();
-    final version = ++_version;
+    tab.debounce?.cancel();
+    final version = ++tab.version;
     setState(() {
-      _loading = true;
-      _error = null;
+      tab.loading = true;
+      tab.error = null;
     });
     try {
       final page = await MobileApi.instance.otkOrders(
-          query: _search.text.trim(),
-          apparatus: _filter,
-          offset: append ? _offset : 0);
-      if (!_current || version != _version) return;
+          withSamples: tab.withSamples,
+          query: tab.search.text.trim(),
+          apparatus: tab.filter,
+          offset: append ? tab.offset : 0);
+      if (!_current || version != tab.version) return;
       setState(() {
         if (!append) {
-          _orders.clear();
-          _machines = page.machines;
-          _offset = 0;
+          tab.orders.clear();
+          tab.counts.clear();
+          tab.machines = page.machines;
+          tab.offset = 0;
         }
-        final ids = _orders.map((e) => e.map.id).toSet();
-        _orders.addAll(page.orders.where((e) => ids.add(e.map.id)));
-        _offset += page.orders.length;
-        _more = page.more;
+        final ids = tab.orders.map((e) => e.map.id).toSet();
+        tab.orders.addAll(page.orders.where((e) => ids.add(e.map.id)));
+        tab.counts.addAll(page.sampleCounts);
+        tab.offset += page.orders.length;
+        tab.more = page.more;
       });
     } catch (e) {
-      if (_current && version == _version) setState(() => _error = otkError(e));
+      if (_current && version == tab.version) {
+        setState(() => tab.error = otkError(e));
+      }
     } finally {
-      if (_current && version == _version) setState(() => _loading = false);
+      if (_current && version == tab.version) {
+        setState(() => tab.loading = false);
+      }
     }
   }
 
@@ -134,8 +156,8 @@ class _OtkScreenState extends State<OtkScreen>
             content: Text('Rulon bosqichi aniqlanmadi. Buyurtmadan tanlang.')));
         return;
       }
-    } else if (_filter.isNotEmpty) {
-      final matches = stages.where((s) => s.apparatusId == _filter);
+    } else if (_orders.filter.isNotEmpty) {
+      final matches = stages.where((s) => s.apparatusId == _orders.filter);
       if (matches.length == 1) selected = matches.single;
     }
     await Navigator.of(context).push<void>(MaterialPageRoute(
@@ -144,8 +166,18 @@ class _OtkScreenState extends State<OtkScreen>
             stages: stages,
             initial: selected,
             rollQr: qr,
-            machines: _machines)));
-    if (_current) setState(() => _historyVersion++);
+            machines: _orders.machines)));
+    if (_current && _active == _samples) await _load(_samples);
+  }
+
+  Future<void> _openHistory(ProductionMapSaved order) async {
+    if (!_current) return;
+    _focus.unfocus();
+    final number = order.documentOrderNumber.isNotEmpty
+        ? order.documentOrderNumber
+        : openedOrderDisplayCode(order.map);
+    await showOtkHistory(context, order.map.id,
+        canPrint: true, orderLabel: '№$number · ${order.map.title}');
   }
 
   Future<void> _scan() async {
@@ -185,18 +217,16 @@ class _OtkScreenState extends State<OtkScreen>
         automaticallyImplyNativeLeading: false,
         profileActionListenable: _focus,
         showProfileActionResolver: () => !_focus.hasFocus,
-        titleWidget: _history
-            ? null
-            : AppSearchField(
-                controller: _search,
-                focusNode: _focus,
-                showLeading: false,
-                hintText: 'Buyurtma, mahsulot yoki mijoz',
-                onChanged: _searchChanged,
-                onClear: () {
-                  _search.clear();
-                  _searchChanged('');
-                }),
+        titleWidget: AppSearchField(
+            controller: _active.search,
+            focusNode: _focus,
+            showLeading: false,
+            hintText: 'Buyurtma, mahsulot yoki mijoz',
+            onChanged: _searchChanged,
+            onClear: () {
+              _active.search.clear();
+              _searchChanged('');
+            }),
         contentPadding: EdgeInsets.zero,
         bottom: const OtkDock(),
         appBarBottomLoading: _scanning,
@@ -208,13 +238,7 @@ class _OtkScreenState extends State<OtkScreen>
           IconButton(
               tooltip: 'Yangilash',
               icon: const Icon(Icons.refresh),
-              onPressed: () {
-                if (_history) {
-                  setState(() => _historyVersion++);
-                } else {
-                  _load();
-                }
-              }),
+              onPressed: () => _load(_active)),
         ],
         child:
             Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -224,77 +248,83 @@ class _OtkScreenState extends State<OtkScreen>
           ]),
           Expanded(
               child: TabBarView(controller: _tabs, children: [
-            RefreshIndicator(
-                onRefresh: _load,
-                child: CustomScrollView(
-                    physics: const AlwaysScrollableScrollPhysics(),
-                    slivers: [
-                      SliverToBoxAdapter(
-                          child: ExpandableFilterChip<String>(
-                              label: 'Uskuna',
-                              emptyLabel: 'Barchasi',
-                              icon: Icons.precision_manufacturing_outlined,
-                              selectedValue: _filter.isEmpty ? null : _filter,
-                              options: [
-                                const FilterChipOption(
-                                    value: '', label: 'Barchasi'),
-                                for (final e in _machines.entries)
-                                  FilterChipOption(value: e.key, label: e.value)
-                              ],
-                              expanded: _expanded,
-                              onToggle: () =>
-                                  setState(() => _expanded = !_expanded),
-                              onSelect: (value) {
-                                setState(() {
-                                  _filter = value == _filter ? '' : value;
-                                  _expanded = false;
-                                  _orders.clear();
-                                  _more = false;
-                                });
-                                _load();
-                              })),
-                      SliverPadding(
-                        padding: const EdgeInsets.symmetric(horizontal: 2),
-                        sliver: OpenedOrderList(
-                          asSliver: true,
-                          rowGap: 2,
-                          orders: _orders,
-                          apparatusCatalog: const [],
-                          customerNameByMapId: const {},
-                          orderStatusesByOrderId: const {},
-                          orderControlsByOrderId: const {},
-                          queueStatesByApparatus: const {},
-                          stageStatesByOrderId: const {},
-                          queueActionControlsByApparatus: const {},
-                          visibleOrderIdsByApparatus: const {},
-                          onInfoOrder: _open,
-                          onLongPressOrder: _open),
-                      ),
-                      SliverToBoxAdapter(
-                          child: Padding(
-                              padding: const EdgeInsets.all(14),
-                              child: _loading
-                                  ? const LinearProgressIndicator()
-                                  : _error != null
-                                      ? TextButton(
-                                          onPressed: _load,
-                                          child: Text(_error!))
-                                      : _more
-                                          ? TextButton(
-                                              onPressed: () =>
-                                                  _load(append: true),
-                                              child: const Text('Yana yuklash'))
-                                          : _orders.isEmpty
-                                              ? const Center(
-                                                  child: Text(
-                                                      'Buyurtma topilmadi'))
-                                              : const SizedBox.shrink())),
-                    ])),
-            Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 2),
-                child: OtkHistory(key: ValueKey(_historyVersion), canPrint: true)),
+            _orderList(_orders),
+            _orderList(_samples),
           ])),
         ]));
+  }
+
+  Widget _orderList(_OtkOrdersTab tab) {
+    final open = tab.withSamples ? _openHistory : _open;
+    return RefreshIndicator(
+        onRefresh: () => _load(tab),
+        child: CustomScrollView(
+            key: PageStorageKey(tab.withSamples),
+            physics: const AlwaysScrollableScrollPhysics(),
+            slivers: [
+              SliverToBoxAdapter(
+                  child: ExpandableFilterChip<String>(
+                      label: 'Uskuna',
+                      emptyLabel: 'Barchasi',
+                      icon: Icons.precision_manufacturing_outlined,
+                      selectedValue: tab.filter.isEmpty ? null : tab.filter,
+                      options: [
+                        const FilterChipOption(value: '', label: 'Barchasi'),
+                        for (final e in tab.machines.entries)
+                          FilterChipOption(value: e.key, label: e.value)
+                      ],
+                      expanded: tab.expanded,
+                      onToggle: () =>
+                          setState(() => tab.expanded = !tab.expanded),
+                      onSelect: (value) {
+                        setState(() {
+                          tab.filter = value == tab.filter ? '' : value;
+                          tab.expanded = false;
+                          tab.orders.clear();
+                          tab.more = false;
+                        });
+                        _load(tab);
+                      })),
+              SliverPadding(
+                padding: const EdgeInsets.symmetric(horizontal: 2),
+                sliver: OpenedOrderList(
+                    asSliver: true,
+                    rowGap: 2,
+                    orders: tab.orders,
+                    countLabel: tab.withSamples
+                        ? (order) => '${tab.counts[order.map.id]!} ta andoza'
+                        : null,
+                    apparatusCatalog: const [],
+                    customerNameByMapId: const {},
+                    orderStatusesByOrderId: const {},
+                    orderControlsByOrderId: const {},
+                    queueStatesByApparatus: const {},
+                    stageStatesByOrderId: const {},
+                    queueActionControlsByApparatus: const {},
+                    visibleOrderIdsByApparatus: const {},
+                    onInfoOrder: open,
+                    onLongPressOrder: open),
+              ),
+              SliverToBoxAdapter(
+                  child: Padding(
+                      padding: const EdgeInsets.all(14),
+                      child: tab.loading
+                          ? const LinearProgressIndicator()
+                          : tab.error != null
+                              ? TextButton(
+                                  onPressed: () => _load(tab),
+                                  child: Text(tab.error!))
+                              : tab.more
+                                  ? TextButton(
+                                      onPressed: () => _load(tab, append: true),
+                                      child: const Text('Yana yuklash'))
+                                  : tab.orders.isEmpty
+                                      ? Center(
+                                          child: Text(tab.withSamples
+                                              ? 'Andoza topilmadi'
+                                              : 'Buyurtma topilmadi'))
+                                      : const SizedBox.shrink())),
+            ]));
   }
 }
 

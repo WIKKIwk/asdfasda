@@ -58,6 +58,7 @@ typedef OtkLookup = ({
 typedef OtkOrders = ({
   List<ProductionMapSaved> orders,
   Map<String, String> machines,
+  Map<String, int> sampleCounts,
   bool more
 });
 
@@ -107,14 +108,31 @@ extension MobileApiOtk on MobileApi {
   }
 
   Future<OtkOrders> otkOrders(
-      {String query = '', String apparatus = '', int offset = 0}) async {
-    final data = await _otkRequest('orders',
-        query: {'q': query, 'apparatus': apparatus, 'offset': '$offset'});
+      {String query = '',
+      String apparatus = '',
+      int offset = 0,
+      bool withSamples = false}) async {
+    final data = await _otkRequest('orders', query: {
+      'q': query,
+      'apparatus': apparatus,
+      'offset': '$offset',
+      if (withSamples) 'with_samples': 'true',
+    });
+    final rows = (data['orders'] as List).cast<Map<String, dynamic>>();
+    final counts = <String, int>{};
+    if (withSamples) {
+      for (final row in rows) {
+        final id = row['id'] as String;
+        final count = row['sample_count'] as int;
+        if (id.trim().isEmpty || count < 1 || counts.containsKey(id)) {
+          throw const FormatException('Andozalar soni yoki buyurtma mos emas');
+        }
+        counts[id] = count;
+      }
+    }
     return (
-      orders: (data['orders'] as List)
-          .cast<Map<String, dynamic>>()
-          .map(_otkOrder)
-          .toList(),
+      orders: rows.map(_otkOrder).toList(),
+      sampleCounts: counts,
       machines: Map<String, String>.from(data['machines'] as Map),
       more: data['more'] == true
     );
