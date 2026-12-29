@@ -6,7 +6,8 @@ import '../../../core/native_usb_printer.dart';
 import '../../../core/print_service.dart';
 import '../../../core/session/session_read_scope.dart';
 import '../../../core/widgets/feedback/rps_qr_reprint_sheet.dart';
-import '../../../core/widgets/lists/app_segment_surface_card.dart';
+import '../../../core/widgets/lists/history_event_row.dart';
+import '../../../core/widgets/lists/m3_segmented_list.dart';
 import '../../../core/widgets/shell/app_shell.dart';
 import '../../shared/presentation/widgets/worker_wip_details_sheet.dart';
 
@@ -15,6 +16,7 @@ Future<void> showOtkHistory(BuildContext context, String orderId) =>
         builder: (_) => AppShell(
             title: 'OTK andozalari',
             subtitle: orderId,
+            contentPadding: const EdgeInsets.symmetric(horizontal: 2),
             nativeTopBar: true,
             child: OtkHistory(orderId: orderId, canPrint: false))));
 
@@ -99,9 +101,9 @@ class OtkHistory extends StatefulWidget {
       {super.key,
       this.orderId = '',
       required this.canPrint,
-      this.cardSpacing = 6});
+      this.showOrder = true});
   final String orderId;
-  final double cardSpacing;
+  final bool showOrder;
   final bool canPrint;
   @override
   State<OtkHistory> createState() => _OtkHistoryState();
@@ -145,9 +147,11 @@ class _OtkHistoryState extends State<OtkHistory> {
     if (_scope != currentSessionReadScope()) return const SizedBox.shrink();
     return RefreshIndicator(
         onRefresh: _load,
-        child: ListView.builder(
+        child: ListView.separated(
             physics: const AlwaysScrollableScrollPhysics(),
-            padding: EdgeInsets.all(widget.cardSpacing),
+            padding: const EdgeInsets.only(top: M3SegmentedListGeometry.gap),
+            separatorBuilder: (_, __) =>
+                const SizedBox(height: M3SegmentedListGeometry.gap),
             itemCount: _rows.length + 1,
             itemBuilder: (context, index) {
               if (index == _rows.length) {
@@ -168,20 +172,26 @@ class _OtkHistoryState extends State<OtkHistory> {
                     : const SizedBox.shrink();
               }
               final row = _rows[index];
-              return Padding(
-                  padding: EdgeInsets.only(bottom: widget.cardSpacing),
-                  child: AppSegmentSurfaceCard(
-                      child: ListTile(
-                    title: Text('№${row.number} · ${row.title}'),
-                    subtitle: Text(
-                        '${row.stage} · ${row.qr}\n${row.actor} · ${formatUnixSecondsLocalDateTime(row.createdAt)}'),
-                    trailing: const Icon(Icons.qr_code_rounded),
-                    onTap: () {
-                      if (_scope == currentSessionReadScope()) {
-                        showOtkSample(context, row, canPrint: widget.canPrint);
-                      }
-                    },
-                  )));
+              final timestamp =
+                  formatUnixSecondsLocalDateTime(row.createdAt).split(' ');
+              final details = [row.actor, timestamp.first]
+                  .where((value) => value.isNotEmpty)
+                  .join(' · ');
+              return HistoryEventRow(
+                slot: M3SegmentedListGeometry.standaloneListSlotForIndex(
+                    index, _rows.length),
+                icon: Icons.qr_code_rounded,
+                title: widget.showOrder
+                    ? '${row.qr} · №${row.number} · ${row.title}'
+                    : row.qr,
+                subtitle: '${row.stage}\n$details',
+                timeLabel: timestamp.last,
+                onTap: () {
+                  if (_scope == currentSessionReadScope()) {
+                    showOtkSample(context, row, canPrint: widget.canPrint);
+                  }
+                },
+              );
             }));
   }
 }

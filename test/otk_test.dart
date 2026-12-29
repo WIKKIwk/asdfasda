@@ -7,7 +7,7 @@ import 'package:accord_mobile_v2/src/core/localization/app_localizations.dart';
 import 'package:accord_mobile_v2/src/core/native_bluetooth_printer.dart';
 import 'package:accord_mobile_v2/src/core/navigation/app_root_navigation.dart';
 import 'package:accord_mobile_v2/src/core/widgets/forms/app_search_field.dart';
-import 'package:accord_mobile_v2/src/core/widgets/lists/app_segment_surface_card.dart';
+import 'package:accord_mobile_v2/src/core/widgets/lists/history_event_row.dart';
 import 'package:accord_mobile_v2/src/core/widgets/navigation/app_navigation_bar.dart';
 import 'package:accord_mobile_v2/src/core/widgets/navigation/surface_tab_bar.dart';
 import 'package:accord_mobile_v2/src/features/shared/presentation/profile_screen.dart';
@@ -268,10 +268,16 @@ void main() {
       await tester.tap(find.text('Andozalar'));
       await tester.pumpAndSettle();
       expect(find.byType(AppSearchField), findsNothing);
-      final samples = find.descendant(
-          of: find.byType(OtkHistory),
-          matching: find.byType(AppSegmentSurfaceCard));
+      final samples = find.byType(HistoryEventRow);
+      expect(samples, findsNWidgets(2));
+      expect(find.text('OTK-7 · №0042 · Paket'), findsOneWidget);
       checkGaps(samples.first, samples.last);
+      await tester.tap(samples.first);
+      await tester.pumpAndSettle();
+      expect(find.text('Andoza №7'), findsOneWidget);
+      expect(find.text('Qayta chop etish'), findsOneWidget);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
       await tester.drag(find.byType(TabBarView), const Offset(330, 0));
       await tester.pumpAndSettle();
       expect(tester.widget<AppSearchField>(search).controller.text, 'Paket');
@@ -370,7 +376,21 @@ void main() {
       expect(find.text('Chop etish'), findsOneWidget);
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
-      expect(find.textContaining('OTK-7'), findsOneWidget);
+      final rows = find.byType(HistoryEventRow);
+      expect(rows, findsNWidgets(2));
+      final first = tester.widget<HistoryEventRow>(rows.first);
+      expect(first.title, 'OTK-7');
+      expect(first.subtitle, startsWith('Bosma\nZebo · '));
+      expect(first.timeLabel, matches(RegExp(r'^\d{2}:\d{2}$')));
+      final card = tester.getRect(rows.first);
+      final screen = tester.getRect(find.byType(Scaffold).last);
+      expect(card.left - screen.left, 6 + 2);
+      expect(screen.right - card.right, 6 + 2);
+      expect(tester.getRect(rows.last).top - card.bottom, 2);
+      await tester.tap(rows.last);
+      await tester.pumpAndSettle();
+      expect(find.text('Andoza №6'), findsOneWidget);
+      expect(find.text('Qayta chop etish'), findsOneWidget);
     },
         () => MockClient((req) async {
               if (req.url.path.endsWith('/orders')) {
@@ -388,7 +408,12 @@ void main() {
               }
               expect(req.url.queryParameters['order_id'], 'zakaz-42');
               return response({
-                'samples': [if (writes.length == 2) sample]
+                'samples': [
+                  if (writes.length == 2) ...[
+                    sample,
+                    {...sample, 'id': '6', 'qr': 'OTK-6'}
+                  ]
+                ]
               });
             }));
   });

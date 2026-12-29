@@ -290,8 +290,9 @@ class _OtkScreenState extends State<OtkScreen>
                                                       'Buyurtma topilmadi'))
                                               : const SizedBox.shrink())),
                     ])),
-            OtkHistory(
-                key: ValueKey(_historyVersion), canPrint: true, cardSpacing: 2),
+            Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 2),
+                child: OtkHistory(key: ValueKey(_historyVersion), canPrint: true)),
           ])),
         ]));
   }
@@ -417,6 +418,7 @@ class _OrderSamplesState extends State<_OrderSamples> {
         title: 'Buyurtma №$_number',
         subtitle: 'OTK',
         nativeTopBar: true,
+        contentPadding: const EdgeInsets.symmetric(horizontal: 2),
         child:
             Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           AppSegmentSurfaceCard(
@@ -465,6 +467,7 @@ class _OrderSamplesState extends State<_OrderSamples> {
               child: OtkHistory(
                   key: ValueKey(_version),
                   orderId: widget.order.map.id,
+                  showOrder: false,
                   canPrint: true)),
         ]));
   }
