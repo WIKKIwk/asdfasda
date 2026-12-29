@@ -49,6 +49,7 @@ import '../../boyoqchi/presentation/widgets/boyoqchi_dock.dart';
 import '../../preparation/presentation/preparation_navigation.dart';
 import '../../raw_material_split/presentation/raw_material_split_navigation.dart';
 import '../../metalayzer/presentation/metalayzer_navigation.dart';
+import '../../otk/presentation/otk_navigation.dart';
 import '../../waste/presentation/waste_navigation.dart';
 import '../../boyoqchi/presentation/widgets/boyoqchi_navigation_drawer.dart';
 import '../../werka/presentation/widgets/werka_dock.dart';
@@ -214,7 +215,7 @@ class _ProfileScreenState extends State<ProfileScreen>
                 drawer: true,
                 onNavigate: (route) => DrawerNavigation.openRoute(context, route),
               ),
-            _ProfileShellKind.admin || _ProfileShellKind.none => null,
+            _ProfileShellKind.admin || _ProfileShellKind.otk || _ProfileShellKind.none => null,
           },
           bottom: switch (shellKind) {
             _ProfileShellKind.supplier => const SupplierDock(
@@ -245,6 +246,7 @@ class _ProfileScreenState extends State<ProfileScreen>
                 tab: PreparationWorkerTab.profile),
             _ProfileShellKind.rawMaterialSplit => const RawMaterialSplitDock(profile:true),
             _ProfileShellKind.metalayzer => const MetalayzerDock(profile:true),
+            _ProfileShellKind.otk => const OtkDock(profile: true),
             _ProfileShellKind.waste => const WasteDock(activeTab: WasteDockTab.profile),
             _ProfileShellKind.director => const DirectorDock(
                 activeTab: DirectorDockTab.profile,

@@ -95,8 +95,13 @@ Future<void> showOtkSample(BuildContext context, OtkSample sample,
 }
 
 class OtkHistory extends StatefulWidget {
-  const OtkHistory({super.key, this.orderId = '', required this.canPrint});
+  const OtkHistory(
+      {super.key,
+      this.orderId = '',
+      required this.canPrint,
+      this.cardSpacing = 6});
   final String orderId;
+  final double cardSpacing;
   final bool canPrint;
   @override
   State<OtkHistory> createState() => _OtkHistoryState();
@@ -142,7 +147,9 @@ class _OtkHistoryState extends State<OtkHistory> {
         onRefresh: _load,
         child: ListView.builder(
             physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.all(6),
+            padding: EdgeInsets.symmetric(
+                vertical: widget.cardSpacing,
+                horizontal: widget.orderId.isEmpty ? 0 : widget.cardSpacing),
             itemCount: _rows.length + 1,
             itemBuilder: (context, index) {
               if (index == _rows.length) {
@@ -164,7 +171,7 @@ class _OtkHistoryState extends State<OtkHistory> {
               }
               final row = _rows[index];
               return Padding(
-                  padding: const EdgeInsets.only(bottom: 6),
+                  padding: EdgeInsets.only(bottom: widget.cardSpacing),
                   child: AppSegmentSurfaceCard(
                       child: ListTile(
                     title: Text('№${row.number} · ${row.title}'),

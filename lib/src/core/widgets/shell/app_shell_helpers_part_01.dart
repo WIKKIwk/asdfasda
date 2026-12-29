@@ -42,6 +42,7 @@ class AppShell extends StatefulWidget {
     this.resizeToAvoidBottomInset = true,
     this.bottomDockFadeStrength,
     this.bottomDockHeight = _contentBottomDockHeight,
+    this.contentHorizontalInset = _contentHorizontalInset,
     this.contentPadding = const EdgeInsetsDirectional.fromSTEB(4, 0, 6, 0),
     this.bottomPadding = EdgeInsets.zero,
     this.animateOnEnter = false,
@@ -76,6 +77,7 @@ class AppShell extends StatefulWidget {
 
   /// Content uchun reserve qilinadigan dock balandligi.
   final double bottomDockHeight;
+  final double contentHorizontalInset;
   final EdgeInsetsGeometry contentPadding;
   final EdgeInsets bottomPadding;
   final bool animateOnEnter;

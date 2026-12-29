@@ -98,6 +98,7 @@ const _appRouterStaticDockRoutes =
   AppRoutes.rawMaterialSplit,
   AppRoutes.metalayzer,
   AppRoutes.metalayzerMaterials,
+  AppRoutes.otkHome,
   AppRoutes.wasteReceiving,
   AppRoutes.wasteWarehouses,
   AppRoutes.rawMaterialSplitHistory,

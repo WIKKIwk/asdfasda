@@ -5,6 +5,12 @@ import 'package:accord_mobile_v2/src/app/app_routes.dart';
 import 'package:accord_mobile_v2/src/core/api/mobile_api.dart';
 import 'package:accord_mobile_v2/src/core/localization/app_localizations.dart';
 import 'package:accord_mobile_v2/src/core/native_bluetooth_printer.dart';
+import 'package:accord_mobile_v2/src/core/navigation/app_root_navigation.dart';
+import 'package:accord_mobile_v2/src/core/widgets/forms/app_search_field.dart';
+import 'package:accord_mobile_v2/src/core/widgets/lists/app_segment_surface_card.dart';
+import 'package:accord_mobile_v2/src/core/widgets/navigation/app_navigation_bar.dart';
+import 'package:accord_mobile_v2/src/core/widgets/navigation/surface_tab_bar.dart';
+import 'package:accord_mobile_v2/src/features/shared/presentation/profile_screen.dart';
 import 'package:accord_mobile_v2/src/core/print_service.dart';
 import 'package:accord_mobile_v2/src/core/print_transport.dart';
 import 'package:accord_mobile_v2/src/core/session/session.dart';
@@ -87,6 +93,7 @@ void main() {
     expect(RouteAccess.canOpen(AppRoutes.apparatusQueue), isFalse);
     expect(RouteAccess.canOpen(AppRoutes.adminProductionMapOrders), isFalse);
     expect(RouteAccess.canOpen(AppRoutes.profile), isTrue);
+    expect(RouteAccess.canOpen(AppRoutes.chat), isFalse);
     for (final p in [
       profile(UserRole.otk, []),
       profile(UserRole.admin, ['otk.access']),
@@ -197,22 +204,115 @@ void main() {
     expect((payload['paddon_label_lines'] as List).join(' '), contains('0042'));
   });
 
+  Future<void> openOtk(WidgetTester tester) async {
+    await tester.pumpWidget(MaterialApp(
+        locale: const Locale('uz'),
+        localizationsDelegates: const [
+          AppLocalizations.delegate,
+          GlobalMaterialLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate
+        ],
+        supportedLocales: AppLocalizations.supportedLocales,
+        navigatorObservers: [AppRootNavigation.navigatorObserver],
+        initialRoute: AppRoutes.otkHome,
+        routes: {
+          AppRoutes.otkHome: (_) => const OtkScreen(),
+          AppRoutes.profile: (_) => const ProfileScreen(),
+        }));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('OTK app bar search, machine filter, tabs, card gaps and dock',
+      (tester) async {
+    await tester.binding.setSurfaceSize(const Size(390, 844));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final queries = <Map<String, String>>[];
+    await http.runWithClient(() async {
+      await openOtk(tester);
+      final search = find.descendant(
+          of: find.byType(AppBar), matching: find.byType(AppSearchField));
+      expect(search, findsOneWidget);
+      expect(find.byType(SurfaceTabBar), findsOneWidget);
+      expect(find.byTooltip('QR skaner'), findsOneWidget);
+      final dock = find.byType(AppNavigationBar);
+      expect(
+          tester
+              .widget<AppNavigationBar>(dock)
+              .destinations
+              .map((d) => d.label),
+          ['OTK', 'Profil']);
+      expect(tester.widget<AppNavigationBar>(dock).selectedIndex, 0);
+
+      void checkGaps(Finder first, Finder second) {
+        final card = tester.getRect(first);
+        expect(card.left, 2);
+        expect(390 - card.right, 2);
+        expect(tester.getRect(second).top - card.bottom, 2);
+      }
+
+      checkGaps(find.byKey(const ValueKey('opened-order-zakaz-42')),
+          find.byKey(const ValueKey('opened-order-zakaz-43')));
+      await tester.tap(find.text('Uskuna: Barchasi'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Bosma 8'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(EditableText), 'Paket');
+      await tester.pump(const Duration(milliseconds: 310));
+      await tester.pumpAndSettle();
+      expect(queries.last['q'], 'Paket');
+      expect(queries.last['apparatus'], machine);
+      await tester.tap(find.text('Andozalar'));
+      await tester.pumpAndSettle();
+      expect(find.byType(AppSearchField), findsNothing);
+      final samples = find.descendant(
+          of: find.byType(OtkHistory),
+          matching: find.byType(AppSegmentSurfaceCard));
+      checkGaps(samples.first, samples.last);
+      await tester.drag(find.byType(TabBarView), const Offset(330, 0));
+      await tester.pumpAndSettle();
+      expect(tester.widget<AppSearchField>(search).controller.text, 'Paket');
+      expect(find.text('Uskuna: Bosma 8'), findsOneWidget);
+      await tester.tap(find.byIcon(Icons.close_rounded));
+      await tester.pump(const Duration(milliseconds: 310));
+      await tester.pumpAndSettle();
+      expect(queries.last['q'] ?? '', isEmpty);
+      expect(queries.last['apparatus'], machine);
+      await tester
+          .tap(find.descendant(of: dock, matching: find.text('Profil')));
+      await tester.pumpAndSettle();
+      expect(find.byType(ProfileScreen), findsOneWidget);
+      expect(tester.widget<AppNavigationBar>(dock).selectedIndex, 1);
+      await tester.tap(find.descendant(of: dock, matching: find.text('OTK')));
+      await tester.pumpAndSettle();
+      expect(find.text('Uskuna: Bosma 8'), findsOneWidget);
+    },
+        () => MockClient((req) async {
+              if (req.url.path.endsWith('/orders')) {
+                queries.add(req.url.queryParameters);
+                return response({
+                  'orders': [
+                    order,
+                    {...order, 'id': 'zakaz-43', 'order_number': '0043'}
+                  ],
+                  'machines': {machine: 'Bosma 8'}
+                });
+              }
+              return response({
+                'samples': [
+                  sample,
+                  {...sample, 'id': '6', 'qr': 'OTK-6'}
+                ]
+              });
+            }));
+  });
+
   testWidgets(
       'order list → stage → sample QR → order history, retry uses same id',
       (tester) async {
     final writes = <String>[];
     await http.runWithClient(() async {
-      await tester.pumpWidget(const MaterialApp(
-          locale: Locale('uz'),
-          localizationsDelegates: [
-            AppLocalizations.delegate,
-            GlobalMaterialLocalizations.delegate,
-            GlobalCupertinoLocalizations.delegate,
-            GlobalWidgetsLocalizations.delegate
-          ],
-          supportedLocales: AppLocalizations.supportedLocales,
-          home: OtkScreen()));
-      await tester.pumpAndSettle();
+      await openOtk(tester);
       await tester.tap(find.byKey(const ValueKey('opened-order-zakaz-42')));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Bosqichni tanlang'));

@@ -243,8 +243,8 @@ extension __AppShellStateAstPart01 on _AppShellState {
           ),
         Expanded(
           child: Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: _contentHorizontalInset,
+            padding: EdgeInsets.symmetric(
+              horizontal: widget.contentHorizontalInset,
             ),
             child: Padding(
               padding: EdgeInsets.only(bottom: _contentBottomInset(context)),

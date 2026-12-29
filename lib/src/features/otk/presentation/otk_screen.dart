@@ -11,6 +11,7 @@ import '../../../core/widgets/feedback/m3_confirm_dialog.dart';
 import '../../../core/widgets/filters/expandable_filter_chip.dart';
 import '../../../core/widgets/forms/app_search_field.dart';
 import '../../../core/widgets/lists/app_segment_surface_card.dart';
+import '../../../core/widgets/navigation/surface_tab_bar.dart';
 import '../../../core/widgets/pickers/local_picker_sheet.dart';
 import '../../../core/widgets/scanner/raw_material_scan_dialog.dart';
 import '../../../core/widgets/shell/app_shell.dart';
@@ -19,6 +20,7 @@ import '../../production/logic/production_map_chain.dart';
 import '../../production/models/production_map_models.dart';
 import '../../production/presentation/widgets/opened_order_list.dart';
 import 'otk_history.dart';
+import 'otk_navigation.dart';
 
 class OtkScreen extends StatefulWidget {
   const OtkScreen({super.key});
@@ -26,7 +28,9 @@ class OtkScreen extends StatefulWidget {
   State<OtkScreen> createState() => _OtkScreenState();
 }
 
-class _OtkScreenState extends State<OtkScreen> {
+class _OtkScreenState extends State<OtkScreen>
+    with SingleTickerProviderStateMixin {
+  late final TabController _tabs;
   final _scope = currentSessionReadScope();
   final _search = TextEditingController();
   final _focus = FocusNode();
@@ -49,11 +53,20 @@ class _OtkScreenState extends State<OtkScreen> {
   @override
   void initState() {
     super.initState();
+    _tabs = TabController(length: 2, vsync: this)..addListener(_changeTab);
     _load();
+  }
+
+  void _changeTab() {
+    final history = _tabs.index == 1;
+    if (history == _history) return;
+    _focus.unfocus();
+    setState(() => _history = history);
   }
 
   @override
   void dispose() {
+    _tabs.dispose();
     _debounce?.cancel();
     _search.dispose();
     _focus.dispose();
@@ -169,6 +182,24 @@ class _OtkScreenState extends State<OtkScreen> {
         title: 'OTK',
         subtitle: 'Sifat nazorati',
         nativeTopBar: true,
+        automaticallyImplyNativeLeading: false,
+        profileActionListenable: _focus,
+        showProfileActionResolver: () => !_focus.hasFocus,
+        titleWidget: _history
+            ? null
+            : AppSearchField(
+                controller: _search,
+                focusNode: _focus,
+                showLeading: false,
+                hintText: 'Buyurtma, mahsulot yoki mijoz',
+                onChanged: _searchChanged,
+                onClear: () {
+                  _search.clear();
+                  _searchChanged('');
+                }),
+        contentHorizontalInset: 2,
+        contentPadding: EdgeInsets.zero,
+        bottom: const OtkDock(),
         appBarBottomLoading: _scanning,
         actions: [
           IconButton(
@@ -188,101 +219,78 @@ class _OtkScreenState extends State<OtkScreen> {
         ],
         child:
             Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Padding(
-              padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 6),
-              child: SegmentedButton<bool>(
-                  showSelectedIcon: false,
-                  segments: const [
-                    ButtonSegment(value: false, label: Text('Buyurtmalar')),
-                    ButtonSegment(value: true, label: Text('Andozalar')),
-                  ],
-                  selected: {_history},
-                  onSelectionChanged: (values) {
-                    _focus.unfocus();
-                    setState(() => _history = values.single);
-                  })),
-          if (_history)
-            Expanded(
-                child:
-                    OtkHistory(key: ValueKey(_historyVersion), canPrint: true))
-          else ...[
-            AppSearchField(
-                controller: _search,
-                focusNode: _focus,
-                showLeading: false,
-                hintText: 'Buyurtma, mahsulot yoki mijoz',
-                onChanged: _searchChanged,
-                onClear: () {
-                  _search.clear();
-                  _searchChanged('');
-                }),
-            Expanded(
-                child: RefreshIndicator(
-                    onRefresh: _load,
-                    child: CustomScrollView(
-                        physics: const AlwaysScrollableScrollPhysics(),
-                        slivers: [
-                          SliverToBoxAdapter(
-                              child: ExpandableFilterChip<String>(
-                                  label: 'Uskuna',
-                                  emptyLabel: 'Barchasi',
-                                  icon: Icons.precision_manufacturing_outlined,
-                                  selectedValue:
-                                      _filter.isEmpty ? null : _filter,
-                                  options: [
-                                    const FilterChipOption(
-                                        value: '', label: 'Barchasi'),
-                                    for (final e in _machines.entries)
-                                      FilterChipOption(
-                                          value: e.key, label: e.value)
-                                  ],
-                                  expanded: _expanded,
-                                  onToggle: () =>
-                                      setState(() => _expanded = !_expanded),
-                                  onSelect: (value) {
-                                    setState(() {
-                                      _filter = value == _filter ? '' : value;
-                                      _expanded = false;
-                                      _orders.clear();
-                                      _more = false;
-                                    });
-                                    _load();
-                                  })),
-                          OpenedOrderList(
-                              asSliver: true,
-                              orders: _orders,
-                              apparatusCatalog: const [],
-                              customerNameByMapId: const {},
-                              orderStatusesByOrderId: const {},
-                              orderControlsByOrderId: const {},
-                              queueStatesByApparatus: const {},
-                              stageStatesByOrderId: const {},
-                              queueActionControlsByApparatus: const {},
-                              visibleOrderIdsByApparatus: const {},
-                              onInfoOrder: _open,
-                              onLongPressOrder: _open),
-                          SliverToBoxAdapter(
-                              child: Padding(
-                                  padding: const EdgeInsets.all(14),
-                                  child: _loading
-                                      ? const LinearProgressIndicator()
-                                      : _error != null
+          SurfaceTabBar(controller: _tabs, tabs: const [
+            Tab(text: 'Buyurtmalar'),
+            Tab(text: 'Andozalar'),
+          ]),
+          Expanded(
+              child: TabBarView(controller: _tabs, children: [
+            RefreshIndicator(
+                onRefresh: _load,
+                child: CustomScrollView(
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    slivers: [
+                      SliverToBoxAdapter(
+                          child: ExpandableFilterChip<String>(
+                              label: 'Uskuna',
+                              emptyLabel: 'Barchasi',
+                              icon: Icons.precision_manufacturing_outlined,
+                              selectedValue: _filter.isEmpty ? null : _filter,
+                              options: [
+                                const FilterChipOption(
+                                    value: '', label: 'Barchasi'),
+                                for (final e in _machines.entries)
+                                  FilterChipOption(value: e.key, label: e.value)
+                              ],
+                              expanded: _expanded,
+                              onToggle: () =>
+                                  setState(() => _expanded = !_expanded),
+                              onSelect: (value) {
+                                setState(() {
+                                  _filter = value == _filter ? '' : value;
+                                  _expanded = false;
+                                  _orders.clear();
+                                  _more = false;
+                                });
+                                _load();
+                              })),
+                      OpenedOrderList(
+                          asSliver: true,
+                          rowGap: 2,
+                          orders: _orders,
+                          apparatusCatalog: const [],
+                          customerNameByMapId: const {},
+                          orderStatusesByOrderId: const {},
+                          orderControlsByOrderId: const {},
+                          queueStatesByApparatus: const {},
+                          stageStatesByOrderId: const {},
+                          queueActionControlsByApparatus: const {},
+                          visibleOrderIdsByApparatus: const {},
+                          onInfoOrder: _open,
+                          onLongPressOrder: _open),
+                      SliverToBoxAdapter(
+                          child: Padding(
+                              padding: const EdgeInsets.all(14),
+                              child: _loading
+                                  ? const LinearProgressIndicator()
+                                  : _error != null
+                                      ? TextButton(
+                                          onPressed: _load,
+                                          child: Text(_error!))
+                                      : _more
                                           ? TextButton(
-                                              onPressed: _load,
-                                              child: Text(_error!))
-                                          : _more
-                                              ? TextButton(
-                                                  onPressed: () =>
-                                                      _load(append: true),
-                                                  child: const Text(
-                                                      'Yana yuklash'))
-                                              : _orders.isEmpty
-                                                  ? const Center(
-                                                      child: Text(
-                                                          'Buyurtma topilmadi'))
-                                                  : const SizedBox.shrink())),
-                        ]))),
-          ],
+                                              onPressed: () =>
+                                                  _load(append: true),
+                                              child: const Text('Yana yuklash'))
+                                          : _orders.isEmpty
+                                              ? const Center(
+                                                  child: Text(
+                                                      'Buyurtma topilmadi'))
+                                              : const SizedBox.shrink())),
+                    ])),
+            OtkHistory(
+                key: ValueKey(_historyVersion), canPrint: true, cardSpacing: 2),
+          ])),
         ]));
   }
 }
