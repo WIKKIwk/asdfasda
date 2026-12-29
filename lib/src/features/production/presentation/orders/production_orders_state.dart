@@ -1645,7 +1645,7 @@ class _ProductionOrdersScreenState
                 );
         await _showWorkerQrGuidance(
           context,
-          withWipUsage(message, context.l10n, wip.usage),
+          wip.usageGuidance(message, context.l10n, targetOrder?.map),
           icon: Icons.warning_amber_rounded,
           tone: TopNoticeTone.error,
         );
@@ -2054,6 +2054,10 @@ class _ProductionOrdersScreenState
         !isAssignedWatchApparatus(station, assignedApparatus: assigned) ||
         control?.isConsistentWith(orderControl, queueState: queueState) !=
             true) {
+      return text;
+    }
+    if (batch.usage?.paused == true &&
+        control?.interaction?.mode != AdminQueueInteractionMode.paused) {
       return text;
     }
     if (control?.interaction?.mode == AdminQueueInteractionMode.inProgress) {

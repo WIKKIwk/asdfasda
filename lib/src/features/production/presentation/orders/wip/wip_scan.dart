@@ -25,6 +25,28 @@ class _ScannedWorkerWip {
       .split(RegExp(r',?\s*apparat:', caseSensitive: false))
       .first
       .trim();
+
+  String usageGuidance(String message, AppLocalizations l10n,
+      ProductionMapDefinition? map) {
+    if (usage == null) return message;
+    final text = withWipUsage(message, l10n, usage);
+    final order = map == null ? '' : openedOrderDisplayCode(map);
+    final product = label;
+    final batch = progress;
+    final meters = batch?.finishedGoodsMeter ?? opening?.finishedGoodsMeter ??
+        (batch?.uom == 'm' ? batch?.producedQty : null);
+    final net = batch == null ? null : wipWeightUnits(batch).net;
+    String line(String key, String value) => '${l10n.productionText(key)} — $value';
+    return [
+      text,
+      if (order.isNotEmpty) line('worker.qr.report.order_number', order),
+      if (product.isNotEmpty) line('worker.qr.report.product', product),
+      if (meters != null && meters.isFinite && meters > 0)
+        line('worker.daily.field.length', formatQuantityWithUnit(meters, 'm', decimalPlaces: 3, trimTrailingZeros: true)),
+      if (net != null)
+        line('worker.wip.info.net_weight', formatQuantityWithUnit(net / 1000000, 'kg', decimalPlaces: 6, trimTrailingZeros: true)),
+    ].join('\n');
+  }
 }
 
 Future<_ScannedWorkerWip?> _identifyWorkerWip(String qr) async {
@@ -419,9 +441,7 @@ extension _ReadOnlyWorkerWipScan on _ReadOnlyOrderDetailSheetState {
     final preferred = candidates.contains(openedStation)
         ? openedStation
         : candidates.where((id) => assigned.contains(id)).firstOrNull ?? '';
-    final stationId = wip.status == 'in_use' && wip.usedBy.isNotEmpty
-        ? wip.usedBy
-        : preferred;
+    final stationId = wip.status == 'in_use' ? wip.usedBy : preferred;
     final station = productionMapWorkflowApparatus(
       targetMap.map,
       widget.apparatusCatalog.where((item) => item.id == stationId).firstOrNull,
@@ -451,7 +471,41 @@ extension _ReadOnlyWorkerWipScan on _ReadOnlyOrderDetailSheetState {
       guidance = context.l10n.productionText(wip.status == 'void'
           ? 'worker.qr.roll_void'
           : 'worker.error.wip_used');
-    } else if ((progress?.inputRouteError ?? '').isNotEmpty) {
+    } else if (wip.status == 'in_use') {
+      guidance = station == null
+          ? context.l10n.productionText('worker.error.wip_in_use')
+          : context.l10n.productionText('worker.qr.roll_in_use', values: {
+              'apparatus': canonicalApparatusDisplayLabel(
+                  stationId, widget.apparatusCatalog),
+              'order': orderLabel,
+            });
+      if (station != null &&
+          !isAssignedWatchApparatus(station, assignedApparatus: assigned)) {
+        guidance += ' ${context.l10n.productionText('worker.error.assigned_machine')}';
+      } else if (station != null && control != null &&
+          control.isConsistentWith(orderControl, queueState: queueState)) {
+        if (control.allows('resume')) {
+          guidance += ' ${context.l10n.productionText('worker.qr.resume_loaded_roll', values: {
+            'action': context.l10n.productionText('worker.action.resume')
+          })}';
+        } else if (wip.usage?.paused != true &&
+            control.interaction?.mode == AdminQueueInteractionMode.inProgress) {
+          guidance += ' ${context.l10n.productionText('worker.qr.loaded_active')}';
+        } else if (control.interaction?.mode == AdminQueueInteractionMode.paused) {
+          guidance += ' ${_workerQrExistingOrderText(
+            l10n: context.l10n,
+            control: control,
+            orderControlState: orderControl,
+            queueState: queueState,
+            apparatusLabel: canonicalApparatusDisplayLabel(
+                stationId, widget.apparatusCatalog),
+            orderLabel: orderLabel,
+            usesRollJoining: false,
+          )}';
+        }
+      }
+    } else if (wip.status == 'waiting' &&
+        (progress?.inputRouteError ?? '').isNotEmpty) {
       throw MobileApiException(code: progress!.inputRouteError, message: '');
     } else if (wip.status == 'waiting' &&
         openedStation.isNotEmpty &&
@@ -470,15 +524,6 @@ extension _ReadOnlyWorkerWipScan on _ReadOnlyOrderDetailSheetState {
             ? openedControl!.previousStage
             : '',
       );
-    } else if (wip.status == 'in_use' &&
-        station != null &&
-        !isAssignedWatchApparatus(station, assignedApparatus: assigned)) {
-      guidance =
-          '${context.l10n.productionText('worker.qr.roll_in_use', values: {
-            'apparatus': canonicalApparatusDisplayLabel(
-                stationId, widget.apparatusCatalog),
-            'order': orderLabel,
-          })} ${context.l10n.productionText('worker.error.assigned_machine')}';
     } else if (station == null ||
         !isAssignedWatchApparatus(station, assignedApparatus: assigned)) {
       guidance = candidates.any((id) => !widget.apparatusCatalog
@@ -533,27 +578,6 @@ extension _ReadOnlyWorkerWipScan on _ReadOnlyOrderDetailSheetState {
               usesRollJoining:
                   station.usesLaminationWorkflow || station.operation == 'cut',
               busyOrderLabel: busyLabel);
-      if (wip.status == 'in_use') {
-        guidance =
-            context.l10n.productionText('worker.qr.roll_in_use', values: {
-          'apparatus': canonicalApparatusDisplayLabel(
-              stationId, widget.apparatusCatalog),
-          'order': orderLabel,
-        });
-        if (control.allows('resume')) {
-          guidance +=
-              ' ${context.l10n.productionText('worker.qr.resume_loaded_roll', values: {
-                'action': context.l10n.productionText('worker.action.resume')
-              })}';
-        } else if (control.interaction?.mode ==
-            AdminQueueInteractionMode.inProgress) {
-          guidance +=
-              ' ${context.l10n.productionText('worker.qr.loaded_active')}';
-        } else {
-          guidance +=
-              ' ${_workerQrExistingOrderText(l10n: context.l10n, control: control, orderControlState: orderControl, queueState: queueState, apparatusLabel: canonicalApparatusDisplayLabel(stationId, widget.apparatusCatalog), orderLabel: orderLabel, usesRollJoining: false, busyOrderLabel: busyLabel)}';
-        }
-      }
       if (sameOrder &&
           stationId == openedStation &&
           wip.status == 'waiting' &&
@@ -563,9 +587,6 @@ extension _ReadOnlyWorkerWipScan on _ReadOnlyOrderDetailSheetState {
                           control.interaction?.resumeInputRequired == true))) ||
               (purpose == _WorkerWipScanPurpose.merge &&
                   control.allows('merge')))) {
-        if (progress != null && progress.inputRouteError.isNotEmpty) {
-          throw MobileApiException(code: progress.inputRouteError, message: '');
-        }
         final validated = progress != null
             ? _ScannedWorkerWip(
                 progress: await MobileApi.instance.adminProgressQrLookup(qr,
@@ -642,7 +663,7 @@ extension _ReadOnlyWorkerWipScan on _ReadOnlyOrderDetailSheetState {
     }
     await _showWipScanGuidance(
       orderControl == AdminOrderControlState.active
-          ? withWipUsage(guidance, context.l10n, wip.usage)
+          ? wip.usageGuidance(guidance, context.l10n, targetMap.map)
           : guidance,
     );
     return null;

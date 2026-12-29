@@ -125,6 +125,7 @@ import '../../logic/production_map_pechat_rules.dart';
 import '../../models/production_map_models.dart';
 import '../../state/calculate_order_store.dart';
 import '../../../shared/presentation/widgets/wip_status_chip.dart';
+import '../../../shared/logic/wip_weights.dart';
 import '../../../shared/presentation/widgets/worker_wip_details.dart';
 import '../../../shared/presentation/widgets/worker_output_history.dart';
 import '../../../shared/presentation/widgets/worker_wip_details_sheet.dart';

@@ -17,6 +17,8 @@ class _InlineWipFixture {
   final String station;
   String phase;
   String wipStatus = 'waiting';
+  String? usedByStation;
+  String? usageCode;
   bool allowMerge = true;
   bool mergeCommitted = false;
   bool useOpening = false;
@@ -178,6 +180,8 @@ class _InlineWipFixture {
         'action': 'detach_roll',
         'status': 'roll_detached',
         'qr_payload': other ? _inlineOtherWipQr : _inlineWipQr,
+        if (usedByStation != null)
+          'label_item_name': 'Chudo klubnika 70 gr, apparat: Bosma',
         'produced_qty': 100,
         'uom': 'm',
         'finished_goods_meter': 100,
@@ -187,14 +191,17 @@ class _InlineWipFixture {
         if (wipStatus == 'in_use' || wipStatus == 'processed')
           'wip_usage': {
             'status': wipStatus,
+            if (usageCode != null) 'diagnostic_code': usageCode,
             'worker_name': wipStatus == 'in_use' ? 'Ali Akbarov' : 'Vali Olimov',
-            'apparatus_name': 'Laminatsiya 1',
+            'apparatus_name': usedByStation == _lamination2Id
+                ? 'Laminatsiya 2'
+                : 'Laminatsiya 1',
             'at_unix': DateTime(2026, 12, 29, 14, 35).millisecondsSinceEpoch ~/ 1000,
           },
         'next_apparatus': station,
         'current_apparatus':
-            wipStatus == 'waiting' ? _print9Id : station,
-        if (wipStatus != 'waiting') 'used_by_apparatus': station,
+            wipStatus == 'waiting' ? _print9Id : (usedByStation ?? station),
+        if (wipStatus != 'waiting') 'used_by_apparatus': usedByStation ?? station,
         if (wipStatus != 'waiting') 'used_by_session_id': 'other-shift-session',
         'payload_json': {'next_stage_node_id': 'second-apparatus'},
       };
@@ -313,6 +320,11 @@ class _InlineWipFixture {
       return http.Response(
           jsonEncode({
             'batch': batch(other: other),
+            // ERP only resolves a destination for waiting rolls.
+            if (wipStatus == 'in_use' || wipStatus == 'processed') ...{
+              'input_route': null,
+              'input_route_error': null,
+            },
             'active_order_validated': true,
             if (payload.containsKey('apparatus'))
               'validated_apparatus': payload['apparatus'],
@@ -766,6 +778,37 @@ void _registerInlineWipGuidanceTests() {
         expect(fixture.mutations, isEmpty);
         expect(find.byKey(const ValueKey('production-merge-confirm-dialog')),
             findsNothing);
+      }, () => MockClient(fixture.respond));
+    });
+  }
+
+  for (final entry in ['start', 'merge']) {
+    testWidgets('worker inline WIP guidance: $entry roll on another laminator',
+        (tester) async {
+      final fixture = _InlineWipFixture(entry)
+        ..wipStatus = 'in_use'
+        ..usedByStation = _lamination2Id
+        ..usageCode = entry == 'start'
+            ? 'progress_batch_paused'
+            : 'progress_batch_other_worker';
+      await http.runWithClient(() async {
+        await fixture.open(tester);
+        final scan = fixture.scanner(tester)(_inlineWipQr);
+        await tester.pumpAndSettle();
+        _expectInlineWipGuidance(tester, 'worker.qr.roll_in_use',
+            values: {'apparatus': 'Laminatsiya 2'});
+        expect(find.textContaining('Ali Akbarov'), findsOneWidget);
+        expect(find.textContaining('29.12.2026 14:35'), findsOneWidget);
+        expect(find.textContaining('xaritada aniqlanmadi'), findsNothing);
+        expect(find.textContaining(entry == 'start'
+            ? 'Ish pauzada' : 'Boshqa xodim'), findsOneWidget);
+        expect(find.textContaining('Mahsulot — Chudo klubnika 70 gr'), findsOneWidget);
+        expect(find.textContaining('Metraj — 100 m'), findsOneWidget);
+        expect(find.textContaining('Netto — 19 kg'), findsOneWidget);
+        expect(find.textContaining('Buyurtma raqami — inline-wip'), findsOneWidget);
+        await _closeInlineWipGuidance(tester);
+        await scan;
+        expect(fixture.mutations, isEmpty);
       }, () => MockClient(fixture.respond));
     });
   }

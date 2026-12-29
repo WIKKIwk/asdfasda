@@ -7,9 +7,13 @@ String? wipUsageText(AppLocalizations l10n, AdminWipUsage? usage) {
   final completed = usage.status == 'processed';
   String line(String key, String value) =>
       '${l10n.productionText('worker.qr.$key')} — $value';
+  final operatorKey = completed
+      ? 'usage_processed'
+      : usage.otherWorker ? 'usage_other_worker' : 'usage_active';
   final lines = [
+    if (usage.paused) l10n.productionText('worker.qr.usage_paused'),
     if (usage.workerName.isNotEmpty)
-      line(completed ? 'usage_processed' : 'usage_active', usage.workerName),
+      line(operatorKey, usage.workerName),
     if (usage.apparatusName.isNotEmpty)
       line('usage_machine', usage.apparatusName),
     if (usage.atUnix > 0)

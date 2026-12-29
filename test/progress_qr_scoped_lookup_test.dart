@@ -144,6 +144,53 @@ void main() {
     }), 200)));
   });
 
+  for (final status in ['waiting', 'in_use', 'processed']) {
+    test('ERP null route fields for status $status', () async {
+      await http.runWithClient(() async {
+        final batch = await MobileApi.instance
+            .adminProgressQrLookup(qr, requireActiveOrder: true);
+        expect(batch.wipStatus, status);
+        expect(batch.inputRoute, isNull);
+        expect(batch.hasInputRouteMetadata, isTrue);
+        expect(batch.inputRouteError,
+            status == 'waiting' ? 'wip_route_destination_unresolved' : '');
+      }, () => MockClient((_) async => http.Response(jsonEncode({
+        'active_order_validated': true,
+        'batch': {
+          'batch_id': 'roll', 'apparatus': station, 'order_id': order,
+          'qr_payload': qr, 'wip_status': status,
+        },
+        'input_route': null,
+        'input_route_error': null,
+      }), 200)));
+    });
+  }
+
+  for (final status in ['in_use', 'processed']) {
+    test('scoped lookup blocks a claimed roll even on HTTP 200 ($status)', () async {
+      await http.runWithClient(() async {
+        await expectLater(
+          MobileApi.instance.adminProgressQrLookup(qr,
+              apparatus: station, orderId: order),
+          throwsA(isA<MobileApiException>()
+              .having((e) => e.code, 'code', status == 'in_use'
+                  ? 'progress_batch_in_use' : 'progress_batch_already_used')
+              .having((e) => e.diagnostics['wip_usage']['worker_name'],
+                  'worker', 'Ali Akbarov')),
+        );
+      }, () => MockClient((_) async => http.Response(jsonEncode({
+        'validated_apparatus': station, 'validated_order_id': order,
+        'batch': {
+          'batch_id': 'roll', 'apparatus': station, 'order_id': order,
+          'qr_payload': qr, 'wip_status': status,
+          'wip_usage': {'status': status, 'worker_name': 'Ali Akbarov'},
+        },
+        'input_route': null,
+        'input_route_error': null,
+      }), 200)));
+    });
+  }
+
   for (final metadata in [
     <String, dynamic>{},
     {'input_route': null},

@@ -181,7 +181,13 @@ class AdminProgressInputRoute {
 }
 
 class AdminWipUsage {
-  const AdminWipUsage._(this.status, this.workerName, this.apparatusName, this.atUnix);
+  const AdminWipUsage._(this.status, this.workerName, this.apparatusName,
+      this.atUnix, this.diagnosticCode);
+
+  final String diagnosticCode;
+  bool get paused => status == 'in_use' && diagnosticCode == 'progress_batch_paused';
+  bool get otherWorker =>
+      status == 'in_use' && diagnosticCode == 'progress_batch_other_worker';
 
   final String status;
   final String workerName;
@@ -202,6 +208,7 @@ class AdminWipUsage {
       raw['worker_name'] is String ? (raw['worker_name'] as String).trim() : '',
       raw['apparatus_name'] is String ? (raw['apparatus_name'] as String).trim() : '',
       time is int && time > 0 && time < 253402300800 ? time : 0,
+      raw['diagnostic_code']?.toString() ?? '',
     );
   }
 }

@@ -154,8 +154,11 @@ extension MobileApiAdminProgressQr on MobileApi {
     final route = rawRoute is Map
         ? AdminProgressInputRoute.fromJson(rawRoute.cast<String, dynamic>())
         : null;
+    // ERP sends two null route fields for claimed rolls. Only a waiting
+    // roll needs a destination. Keep missing/unknown statuses fail-closed.
+    final claimed = raw['wip_status'] == 'in_use' || raw['wip_status'] == 'processed';
     final effectiveRouteError =
-        routeError.isEmpty && hasInputRouteMetadata && route == null
+        !claimed && routeError.isEmpty && hasInputRouteMetadata && route == null
         ? 'wip_route_destination_unresolved'
         : routeError;
     if (scoped && effectiveRouteError.isNotEmpty) {
@@ -177,6 +180,15 @@ extension MobileApiAdminProgressQr on MobileApi {
         qrPayload: raw['qr_payload']?.toString() ?? '',
         expectedBatchId: '',
         expectedQr: normalized,
+      );
+    }
+    if (scoped && claimed) {
+      throw MobileApiException(
+        code: raw['wip_status'] == 'in_use'
+            ? 'progress_batch_in_use'
+            : 'progress_batch_already_used',
+        message: '',
+        diagnostics: raw.cast<String, dynamic>(),
       );
     }
     return AdminProgressBatch.fromJson(

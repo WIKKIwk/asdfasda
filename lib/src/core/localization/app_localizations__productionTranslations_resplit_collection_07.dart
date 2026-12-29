@@ -572,6 +572,18 @@ const _productionTranslationsPart07 = {
     'en': 'Work is active on this machine.',
     'ru': 'Работа на этом аппарате активна.',
   },
+  'worker.qr.usage_paused': {
+    'uz': 'Ish pauzada. Rulon apparatga ulangan.',
+    'en': 'Work is paused. The roll is still loaded.',
+    'ru': 'Работа приостановлена. Рулон остаётся на аппарате.',
+    'ur': 'کام رکا ہوا ہے۔ رول ابھی بھی مشین پر لگا ہے۔',
+  },
+  'worker.qr.usage_other_worker': {
+    'uz': 'Boshqa xodim ishlatmoqda',
+    'en': 'In use by another operator',
+    'ru': 'Использует другой оператор',
+    'ur': 'دوسرا آپریٹر استعمال کر رہا ہے',
+  },
   'worker.qr.usage_active': {
     'uz': 'Hozirgi xodim',
     'en': 'Current operator',
