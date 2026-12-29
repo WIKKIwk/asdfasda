@@ -197,7 +197,6 @@ class _OtkScreenState extends State<OtkScreen>
                   _search.clear();
                   _searchChanged('');
                 }),
-        contentHorizontalInset: 2,
         contentPadding: EdgeInsets.zero,
         bottom: const OtkDock(),
         appBarBottomLoading: _scanning,
@@ -254,7 +253,9 @@ class _OtkScreenState extends State<OtkScreen>
                                 });
                                 _load();
                               })),
-                      OpenedOrderList(
+                      SliverPadding(
+                        padding: const EdgeInsets.symmetric(horizontal: 2),
+                        sliver: OpenedOrderList(
                           asSliver: true,
                           rowGap: 2,
                           orders: _orders,
@@ -268,6 +269,7 @@ class _OtkScreenState extends State<OtkScreen>
                           visibleOrderIdsByApparatus: const {},
                           onInfoOrder: _open,
                           onLongPressOrder: _open),
+                      ),
                       SliverToBoxAdapter(
                           child: Padding(
                               padding: const EdgeInsets.all(14),

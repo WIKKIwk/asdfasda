@@ -245,9 +245,12 @@ void main() {
       expect(tester.widget<AppNavigationBar>(dock).selectedIndex, 0);
 
       void checkGaps(Finder first, Finder second) {
+        final panel = tester.getRect(find.byType(SurfaceTabBar));
+        expect(panel.left, 6);
+        expect(390 - panel.right, 6);
         final card = tester.getRect(first);
-        expect(card.left, 2);
-        expect(390 - card.right, 2);
+        expect(card.left - panel.left, 2);
+        expect(panel.right - card.right, 2);
         expect(tester.getRect(second).top - card.bottom, 2);
       }
 

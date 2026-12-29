@@ -147,9 +147,7 @@ class _OtkHistoryState extends State<OtkHistory> {
         onRefresh: _load,
         child: ListView.builder(
             physics: const AlwaysScrollableScrollPhysics(),
-            padding: EdgeInsets.symmetric(
-                vertical: widget.cardSpacing,
-                horizontal: widget.orderId.isEmpty ? 0 : widget.cardSpacing),
+            padding: EdgeInsets.all(widget.cardSpacing),
             itemCount: _rows.length + 1,
             itemBuilder: (context, index) {
               if (index == _rows.length) {
