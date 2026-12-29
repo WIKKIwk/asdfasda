@@ -184,6 +184,13 @@ class _InlineWipFixture {
         'finished_goods_kg': 20,
         'bobina_kg': 1,
         'wip_status': wipStatus,
+        if (wipStatus == 'in_use' || wipStatus == 'processed')
+          'wip_usage': {
+            'status': wipStatus,
+            'worker_name': wipStatus == 'in_use' ? 'Ali Akbarov' : 'Vali Olimov',
+            'apparatus_name': 'Laminatsiya 1',
+            'at_unix': DateTime(2026, 12, 29, 14, 35).millisecondsSinceEpoch ~/ 1000,
+          },
         'next_apparatus': station,
         'current_apparatus':
             wipStatus == 'waiting' ? _print9Id : station,
@@ -205,6 +212,13 @@ class _InlineWipFixture {
         'finished_goods_kg': 20,
         'bobina_kg': 1,
         'wip_status': wipStatus,
+        if (wipStatus == 'in_use' || wipStatus == 'processed')
+          'wip_usage': {
+            'status': wipStatus,
+            'worker_name': wipStatus == 'in_use' ? 'Ali Akbarov' : 'Vali Olimov',
+            'apparatus_name': 'Laminatsiya 1',
+            'at_unix': DateTime(2026, 12, 29, 14, 35).millisecondsSinceEpoch ~/ 1000,
+          },
         if (wipStatus == 'in_use')
           'used_by_session_id': 'previous-shift-session',
         if (wipStatus == 'in_use') 'used_by_apparatus': station,
@@ -742,6 +756,10 @@ void _registerInlineWipGuidanceTests() {
               scenario == 'in-use'
                   ? 'worker.qr.roll_in_use'
                   : 'worker.opening_wip.qr_mismatch');
+          if (scenario == 'in-use') {
+            expect(find.textContaining('Ali Akbarov'), findsOneWidget);
+            expect(find.textContaining('29.12.2026 14:35'), findsOneWidget);
+          }
           await _closeInlineWipGuidance(tester);
           await scan;
         }
@@ -774,6 +792,9 @@ void _registerInlineWipGuidanceTests() {
               findsWidgets);
         } else {
           _expectInlineWipGuidance(tester, key);
+          expect(find.textContaining(status == 'in_use' ? 'Ali Akbarov' : 'Vali Olimov'), findsOneWidget);
+          expect(find.textContaining('Laminatsiya 1'), findsWidgets);
+          expect(find.textContaining('29.12.2026 14:35'), findsOneWidget);
           if (status == 'in_use') {
             final dialog =
                 find.byKey(const ValueKey('production-wip-guidance-dialog'));

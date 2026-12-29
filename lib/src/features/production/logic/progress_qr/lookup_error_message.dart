@@ -4,6 +4,7 @@ import 'package:http/http.dart' as http;
 
 import '../../../../core/api/mobile_api.dart';
 import '../../../../core/localization/app_localizations.dart';
+import 'wip_usage_text.dart';
 
 String progressQrErrorMessage(Object? error, AppLocalizations l10n) {
   if (error is TimeoutException) {
@@ -21,6 +22,8 @@ String progressQrErrorMessage(Object? error, AppLocalizations l10n) {
       return l10n.productionText('worker.freeze.named',
           values: {'order': error.orderTitle.trim()});
     }
+    final usageMessage = wipUsageErrorText(error, l10n);
+    if (usageMessage != null) return usageMessage;
     final key = switch (code) {
       'unauthorized' => 'worker.qr.session_expired',
       'forbidden' => 'worker.qr.forbidden',

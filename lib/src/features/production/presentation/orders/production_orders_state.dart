@@ -1632,9 +1632,7 @@ class _ProductionOrdersScreenState
         _ => '',
       };
       if (usageError.isNotEmpty) {
-        await _showWorkerQrGuidance(
-          context,
-          usageError == 'progress_batch_in_use'
+        final message = usageError == 'progress_batch_in_use'
               ? _workerQrLoadedRollText(
                   wip,
                   targetOrder,
@@ -1644,7 +1642,10 @@ class _ProductionOrdersScreenState
                   wip.status == 'void'
                       ? 'worker.qr.roll_void'
                       : 'worker.error.wip_used',
-                ),
+                );
+        await _showWorkerQrGuidance(
+          context,
+          withWipUsage(message, context.l10n, wip.usage),
           icon: Icons.warning_amber_rounded,
           tone: TopNoticeTone.error,
         );
@@ -2109,6 +2110,8 @@ class _ProductionOrdersScreenState
       if ((error.statusCode ?? 0) >= 500) {
         return l10n.productionText('worker.qr.server');
       }
+      final usageMessage = wipUsageErrorText(error, l10n);
+      if (usageMessage != null) return usageMessage;
       if (error.code == 'progress_batch_in_use' ||
           error.code == 'progress_batch_already_used') {
         return error.message;

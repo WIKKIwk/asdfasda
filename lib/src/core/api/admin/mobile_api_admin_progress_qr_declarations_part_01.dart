@@ -180,6 +180,32 @@ class AdminProgressInputRoute {
   }
 }
 
+class AdminWipUsage {
+  const AdminWipUsage._(this.status, this.workerName, this.apparatusName, this.atUnix);
+
+  final String status;
+  final String workerName;
+  final String apparatusName;
+  final int atUnix;
+
+  static AdminWipUsage? read(Map<String, dynamic> json) {
+    final raw = json['wip_usage'];
+    if (raw is! Map) return null;
+    final status = raw['status'];
+    if (status != 'processed' && status != 'in_use') return null;
+    if (json.containsKey('wip_status') && json['wip_status'] != status) {
+      return null;
+    }
+    final time = raw['at_unix'];
+    return AdminWipUsage._(
+      status as String,
+      raw['worker_name'] is String ? (raw['worker_name'] as String).trim() : '',
+      raw['apparatus_name'] is String ? (raw['apparatus_name'] as String).trim() : '',
+      time is int && time > 0 && time < 253402300800 ? time : 0,
+    );
+  }
+}
+
 class AdminProgressBatch {
   const AdminProgressBatch({
     required this.batchId,
@@ -216,6 +242,7 @@ class AdminProgressBatch {
     this.currentLocation = '',
     this.nextApparatus = '',
     this.parentBatchId = '',
+    this.wipUsage,
     this.usedBySessionId = '',
     this.usedByApparatus = '',
     this.processedBySessionId = '',
@@ -262,6 +289,7 @@ class AdminProgressBatch {
   final String currentLocation;
   final String nextApparatus;
   final String parentBatchId;
+  final AdminWipUsage? wipUsage;
   final String usedBySessionId;
   final String usedByApparatus;
   final String processedBySessionId;
@@ -343,6 +371,7 @@ class AdminProgressBatch {
         allowEmpty: true,
       ),
       parentBatchId: json['parent_batch_id']?.toString() ?? '',
+      wipUsage: AdminWipUsage.read(json),
       usedBySessionId: json['used_by_session_id']?.toString() ?? '',
       usedByApparatus: _requireCanonicalApparatusId(
         json['used_by_apparatus']?.toString() ?? '',
@@ -404,6 +433,10 @@ class AdminProgressBatch {
       workerRef: workerRef,
       workerDisplayName: workerDisplayName,
       wipStatus: wipStatus ?? this.wipStatus,
+      wipUsage: (wipStatus ?? this.wipStatus) == this.wipStatus &&
+              usedBySessionId == null && processedBySessionId == null
+          ? wipUsage
+          : null,
       statusDetail: statusDetail,
       currentApparatus: currentApparatus ?? this.currentApparatus,
       currentLocation: currentLocation ?? this.currentLocation,

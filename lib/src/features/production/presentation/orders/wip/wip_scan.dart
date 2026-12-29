@@ -7,6 +7,7 @@ class _ScannedWorkerWip {
   final AdminProgressBatch? progress;
   final AdminOpeningWipBatch? opening;
   final AdminOpeningWipRecord? openingRecord;
+  AdminWipUsage? get usage => progress?.wipUsage ?? opening?.wipUsage;
   String get orderId => (progress?.orderId ?? opening!.orderId).trim();
   String get status =>
       (progress?.wipStatus ?? opening!.wipStatus).trim().toLowerCase();
@@ -639,7 +640,11 @@ extension _ReadOnlyWorkerWipScan on _ReadOnlyOrderDetailSheetState {
         !_allRequiredQolipsScanned) {
       guidance += ' ${context.l10n.productionText('worker.qr.resume_molds')}';
     }
-    await _showWipScanGuidance(guidance);
+    await _showWipScanGuidance(
+      orderControl == AdminOrderControlState.active
+          ? withWipUsage(guidance, context.l10n, wip.usage)
+          : guidance,
+    );
     return null;
   }
 }
@@ -668,6 +673,8 @@ String _workerWipScanErrorText(Object error, AppLocalizations l10n,
         error.code == 'apparatus_not_assigned') {
       return l10n.productionText('worker.qr.forbidden');
     }
+    final usageMessage = wipUsageErrorText(error, l10n);
+    if (usageMessage != null) return usageMessage;
     final key = switch (error.code) {
       'progress_batch_in_use' => 'worker.error.wip_in_use',
       'progress_batch_already_used' => 'worker.error.wip_used',

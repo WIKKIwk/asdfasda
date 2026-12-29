@@ -61,6 +61,15 @@ http.Response _reportResponse(String qr) => http.Response(
         'scanned_batch': {
           'batch_id': 'test-batch',
           'qr_payload': qr,
+          if (qr == 'report-1') ...{
+            'wip_status': 'processed',
+            'wip_usage': {
+              'status': 'processed',
+              'worker_name': 'Vali Olimov',
+              'apparatus_name': 'Laminatsiya 1',
+              'at_unix': DateTime(2026, 12, 29, 14, 35).millisecondsSinceEpoch ~/ 1000,
+            },
+          },
           'apparatus': _apparatus,
           'current_apparatus': _apparatus,
           'produced_qty': 12,
@@ -225,6 +234,8 @@ void main() {
       expect(catalogReads, 1);
       await _enterManual(tester, 'report-1');
       expect(qrRequests, ['report-1']);
+      expect(find.textContaining('Vali Olimov'), findsOneWidget);
+      expect(find.textContaining('29.12.2026 14:35'), findsOneWidget);
       expect(find.textContaining('Canonical test station'), findsWidgets);
       final scanAgain = find.text(
         AppLocalizations(const Locale('en'))
@@ -235,6 +246,7 @@ void main() {
       await tester.pumpAndSettle();
       await _enterManual(tester, 'report-2');
       expect(qrRequests, ['report-1', 'report-2']);
+      expect(find.textContaining('Vali Olimov'), findsNothing);
       expect(catalogReads, 1);
       expect(find.textContaining('Canonical test station'), findsWidgets);
       expect(tester.takeException(), isNull);

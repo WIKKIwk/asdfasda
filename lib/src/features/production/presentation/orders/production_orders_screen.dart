@@ -162,6 +162,7 @@ import '../widgets/order_titles.dart';
 import '../widgets/production_order_cover_image.dart';
 import '../widgets/pending_order_widgets.dart';
 
+import '../../logic/progress_qr/wip_usage_text.dart';
 import '../../models/progress_qr_scan_args.dart';
 
 import 'package:flutter/foundation.dart';

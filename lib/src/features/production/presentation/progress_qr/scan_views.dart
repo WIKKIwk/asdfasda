@@ -305,6 +305,8 @@ class _OpeningWipQrReportView extends StatelessWidget {
             if (batch.orderId.trim().isNotEmpty)
               '${context.l10n.adminText('production.opening_wip.order')}: ${batch.orderId}',
             status,
+            if (wipUsageText(context.l10n, batch.wipUsage) case final usage?)
+              usage,
           ],
         ),
         const SizedBox(height: 12),

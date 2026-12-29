@@ -156,6 +156,7 @@ class AdminOpeningWipBatch {
     required this.bobinaKg,
     required this.diameter,
     required this.wipStatus,
+    this.wipUsage,
     required this.usedBySessionId,
     required this.usedByApparatus,
     required this.processedBySessionId,
@@ -179,6 +180,7 @@ class AdminOpeningWipBatch {
   final double? bobinaKg;
   final double? diameter;
   final String wipStatus;
+  final AdminWipUsage? wipUsage;
   final String usedBySessionId;
   final String usedByApparatus;
   final String processedBySessionId;
@@ -205,6 +207,7 @@ class AdminOpeningWipBatch {
       bobinaKg: (json['bobina_kg'] as num?)?.toDouble(),
       diameter: (json['diameter'] as num?)?.toDouble(),
       wipStatus: json['wip_status']?.toString().trim() ?? '',
+      wipUsage: AdminWipUsage.read(json),
       usedBySessionId: json['used_by_session_id']?.toString().trim() ?? '',
       usedByApparatus: json['used_by_apparatus']?.toString().trim() ?? '',
       processedBySessionId:

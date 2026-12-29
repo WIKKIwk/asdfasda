@@ -572,6 +572,36 @@ const _productionTranslationsPart07 = {
     'en': 'Work is active on this machine.',
     'ru': 'Работа на этом аппарате активна.',
   },
+  'worker.qr.usage_active': {
+    'uz': 'Hozirgi xodim',
+    'en': 'Current operator',
+    'ru': 'Текущий оператор',
+    'ur': 'موجودہ آپریٹر',
+  },
+  'worker.qr.usage_processed': {
+    'uz': 'Ishlatgan xodim',
+    'en': 'Used by',
+    'ru': 'Использовал',
+    'ur': 'استعمال کرنے والا',
+  },
+  'worker.qr.usage_machine': {
+    'uz': 'Apparat',
+    'en': 'Machine',
+    'ru': 'Аппарат',
+    'ur': 'مشین',
+  },
+  'worker.qr.usage_linked': {
+    'uz': 'Ulangan vaqt',
+    'en': 'Roll loaded at',
+    'ru': 'Время подключения',
+    'ur': 'رول لگانے کا وقت',
+  },
+  'worker.qr.usage_finished': {
+    'uz': 'Ishlatilgan vaqt',
+    'en': 'Roll used at',
+    'ru': 'Время использования',
+    'ur': 'استعمال کا وقت',
+  },
   'worker.error.wip_used': {
     'uz': 'Bu rulon allaqachon ishlatilgan. Ishlatilmagan rulon QR sini skanerlang.',
     'en': 'This roll has already been consumed. Scan an unused roll QR code.',

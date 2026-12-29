@@ -255,6 +255,30 @@ class _WorkerQrWindowFixture extends _InlineWipFixture {
 }
 
 void _registerWorkerQrWindowTests() {
+  for (final opening in [false, true]) {
+    for (final status in ['in_use', 'processed']) {
+      testWidgets('worker FAB WIP QR usage $status opening=$opening', (tester) async {
+        final fixture = _WorkerQrWindowFixture(opening ? 'opening WIP' : 'limit 10')
+          ..wipStatus = status;
+        await http.runWithClient(() async {
+          try {
+            await fixture.openWindow(tester);
+            await fixture.scanFab(tester);
+            expect(find.textContaining(status == 'in_use' ? 'Ali Akbarov' : 'Vali Olimov'), findsOneWidget);
+            expect(find.textContaining('Laminatsiya 1'), findsWidgets);
+            expect(find.textContaining('29.12.2026 14:35'), findsOneWidget);
+            expect(fixture.mutations, isEmpty);
+          } finally {
+            dismissTopNotice();
+            await tester.pumpWidget(const SizedBox.shrink());
+            await tester.pumpAndSettle();
+            await fixture.events.close();
+          }
+        }, () => MockClient(fixture.respond));
+      });
+    }
+  }
+
   for (final role in [UserRole.aparatchi, UserRole.rezkaMaster]) {
     testWidgets('${role.name} sees preparation notes from a scanned roll',
         (tester) async {

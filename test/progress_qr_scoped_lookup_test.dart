@@ -4,6 +4,7 @@ import 'package:accord_mobile_v2/src/core/api/mobile_api.dart';
 import 'package:accord_mobile_v2/src/core/localization/app_localizations.dart';
 import 'package:accord_mobile_v2/src/core/session/state/app_session.dart';
 import 'package:accord_mobile_v2/src/core/test_mode/test_mode_controller.dart';
+import 'package:accord_mobile_v2/src/features/production/logic/progress_qr/lookup_error_message.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -25,6 +26,33 @@ void main() {
     'progress_batch_already_used': 'allaqachon ishlatilgan',
     'progress_batch_in_use': 'ishlatilmoqda',
   }.entries) {
+    test('scoped scan keeps the consuming operator on ${entry.key}', () async {
+      final processed = entry.key == 'progress_batch_already_used';
+      await http.runWithClient(() async {
+        try {
+          await MobileApi.instance.adminProgressQrLookup(qr,
+              apparatus: station, orderId: order);
+          fail('The scanned roll must remain blocked');
+        } on MobileApiException catch (error) {
+          expect(error.code, entry.key);
+          for (final locale in AppLocalizations.supportedLocales) {
+            final message = progressQrErrorMessage(error, AppLocalizations(locale));
+            expect(message, contains('Ali Akbarov'));
+            expect(message, contains('Rezka 5'));
+            expect(message, contains('29.12.2026 14:35'));
+            expect(message, isNot(contains('worker.qr.usage')));
+          }
+        }
+      }, () => MockClient((_) async => http.Response(jsonEncode({
+        'error': entry.key,
+        'wip_usage': {
+          'status': processed ? 'processed' : 'in_use',
+          'worker_name': 'Ali Akbarov',
+          'apparatus_name': 'Rezka 5',
+          'at_unix': DateTime(2026, 12, 29, 14, 35).millisecondsSinceEpoch ~/ 1000,
+        },
+      }), 400)));
+    });
     for (final apparatusName in ['Rezka 5', '']) {
       test('scoped QR explains ${entry.key} with owner "$apparatusName"', () async {
         await http.runWithClient(() async {

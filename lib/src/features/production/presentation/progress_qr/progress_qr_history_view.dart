@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/api/mobile_api.dart';
 import '../../../../core/localization/app_localizations.dart';
+import '../../logic/progress_qr/wip_usage_text.dart';
 import '../../logic/progress_qr/progress_qr_passport.dart';
 import '../../../../core/localization/urdu_aware_text.dart';
 
@@ -65,6 +66,11 @@ class ProgressQrHistoryView extends StatelessWidget {
                 UrduAwareText(
                     '${text('worker.qr.passport.scanned_batch')}: ${passport.scannedBatchStatus}',
                     key: const ValueKey('qr-passport-scanned-batch-status')),
+                if (wipUsageText(l10n, report.scannedBatch.wipUsage)
+                    case final usage?) ...[
+                  const SizedBox(height: 6),
+                  UrduAwareText(usage),
+                ],
                 if (showQr) ...[
                   const SizedBox(height: 6),
                   UrduAwareText('${text('worker.qr.report.epc')}: $qr',

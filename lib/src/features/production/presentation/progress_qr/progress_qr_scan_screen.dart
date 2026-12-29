@@ -25,6 +25,7 @@ import '../../../shared/presentation/scanned_preparation_roll_notes.dart';
 import '../../../paddons/presentation/detail/paddon_detail_screen.dart';
 import '../../data/progress_qr_lookup.dart';
 import '../../logic/canonical_apparatus_display.dart';
+import '../../logic/progress_qr/wip_usage_text.dart';
 import '../../logic/progress_qr/lookup_error_message.dart';
 import '../../logic/progress_qr/lookup_policy.dart';
 import '../../logic/progress_qr/report_text.dart' as report_text;
