@@ -109,6 +109,7 @@ class SessionProfile {
           'brigader.access',
           'rezka.master.access',
           'metalayzer.access',
+          'otk.access',
           'waste.receive',
         ]) ||
         (role == UserRole.materialTaminotchi &&
@@ -120,6 +121,7 @@ class SessionProfile {
   }
 
   UserRole? get accessRole {
+    if (role == UserRole.otk) return hasCapability('otk.access') ? UserRole.otk : null;
     if (role == UserRole.hr) return UserRole.hr;
     if (role == UserRole.director) return UserRole.director;
     if (role == UserRole.chiqindiQabulchi && hasCapability('waste.receive')) {

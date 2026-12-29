@@ -48,6 +48,7 @@ Widget _buildParticipantProfile(
     UserRole.metalayzer ||
     UserRole.hr ||
     UserRole.director ||
+    UserRole.otk ||
     UserRole.chiqindiQabulchi ||
     UserRole.salesManager ||
     UserRole.homashyoRezkachi ||
@@ -71,6 +72,7 @@ AdminUserListEntry _adminEntryFor(ChatPrincipal participant) {
     UserRole.metalayzer => AdminUserKind.metalayzer,
     UserRole.hr => AdminUserKind.hr,
     UserRole.director => AdminUserKind.director,
+    UserRole.otk => AdminUserKind.otk,
     UserRole.chiqindiQabulchi => AdminUserKind.chiqindiQabulchi,
     UserRole.salesManager => AdminUserKind.salesManager,
     UserRole.aparatchi => AdminUserKind.worker,

@@ -172,7 +172,7 @@ List<UserCreationChoice> userCreationChoices(
   required SessionProfile? profile,
 }) {
   final assignableRoles = roles.where(_isAssignableRole).where((role) {
-    if (role.baseRole == UserRole.hr || role.baseRole == UserRole.director) {
+    if (role.baseRole == UserRole.otk || role.baseRole == UserRole.hr || role.baseRole == UserRole.director) {
       return role.system && profile?.role == UserRole.admin;
     }
     return profile == null ||
@@ -210,6 +210,7 @@ UserRole? systemRoleForCreation(AdminRoleDefinition role) {
   switch (role.baseRole) {
     case UserRole.hr:
     case UserRole.director:
+    case UserRole.otk:
     case UserRole.chiqindiQabulchi:
     case UserRole.metalayzer:
     case UserRole.rezkaMaster:

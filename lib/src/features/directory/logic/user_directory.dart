@@ -16,6 +16,7 @@ String directoryRoleQuery(AdminUserKind kind) {
     AdminUserKind.metalayzer => 'metalayzer',
     AdminUserKind.hr => 'hr',
     AdminUserKind.director => 'director',
+    AdminUserKind.otk => 'otk',
     AdminUserKind.chiqindiQabulchi => 'chiqindi_qabulchi',
     AdminUserKind.salesManager => 'sales_manager',
   };

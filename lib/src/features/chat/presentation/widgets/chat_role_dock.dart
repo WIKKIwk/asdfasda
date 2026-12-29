@@ -168,6 +168,7 @@ class ChatRoleDock extends StatelessWidget {
       UserRole.metalayzer => const MetalayzerDock(),
       UserRole.hr => const SizedBox.shrink(),
       UserRole.director => const DirectorDock(),
+      UserRole.otk => const SizedBox.shrink(),
       UserRole.chiqindiQabulchi => const WasteDock(),
       UserRole.tayyorlovIshchisi || null => const SizedBox.shrink(),
     };

@@ -19,7 +19,8 @@ enum UserRole {
   metalayzer('metalayzer', 'Metalayzer'),
   hr('hr', 'HR'),
   director('director', 'Director'),
-  chiqindiQabulchi('chiqindi_qabulchi', 'Chiqindi qabul qiluvchi');
+  chiqindiQabulchi('chiqindi_qabulchi', 'Chiqindi qabul qiluvchi'),
+  otk('otk', 'OTK');
 
   const UserRole(this._apiCode, this._label);
 

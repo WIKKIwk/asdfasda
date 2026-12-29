@@ -78,6 +78,7 @@ class _WorkerDetailScreenState extends State<WorkerDetailScreen> {
       widget.entry.kind == AdminUserKind.brigader ||
       widget.entry.kind == AdminUserKind.rezkaMaster ||
       widget.entry.kind == AdminUserKind.metalayzer ||
+      widget.entry.kind == AdminUserKind.otk ||
       widget.entry.kind == AdminUserKind.chiqindiQabulchi;
   bool get _isWasteReceiver =>
       widget.entry.kind == AdminUserKind.chiqindiQabulchi ||

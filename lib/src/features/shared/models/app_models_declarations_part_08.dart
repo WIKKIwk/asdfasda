@@ -161,6 +161,7 @@ enum AdminUserKind {
   metalayzer,
   hr,
   director,
+  otk,
   chiqindiQabulchi,
 }
 
@@ -196,6 +197,8 @@ class AdminUserListEntry {
     );
     final kind = principalRole == UserRole.hr ? AdminUserKind.hr : principalRole == UserRole.director
         ? AdminUserKind.director
+        : principalRole == UserRole.otk
+        ? AdminUserKind.otk
         : principalRole == UserRole.chiqindiQabulchi
         ? AdminUserKind.chiqindiQabulchi
         : principalRole == UserRole.metalayzer
@@ -243,6 +246,7 @@ class AdminUserListEntry {
   String get roleLabel {
     if (kind == AdminUserKind.hr) return 'HR';
     if (kind == AdminUserKind.director) return 'Director';
+    if (kind == AdminUserKind.otk) return 'OTK';
     if (kind == AdminUserKind.chiqindiQabulchi) return 'Chiqindi qabul qiluvchi';
     if (kind == AdminUserKind.metalayzer) return 'Metalayzer';
     if (kind == AdminUserKind.rezkaMaster) return 'Rezka master';

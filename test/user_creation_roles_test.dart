@@ -23,6 +23,20 @@ void main() {
         capabilities: const ['read'],
       );
 
+  test('only admin can create the native OTK account', () {
+    final otk = role('otk', base: UserRole.otk, system: true);
+    final custom = role('copy', base: UserRole.otk);
+    Iterable<String?> choices(UserRole actor) =>
+        userCreationChoices([otk, custom], profile: profile(actor))
+            .map((choice) => choice.customRole?.id);
+    expect(systemRoleForCreation(otk), UserRole.otk);
+    expect(needsCustomSystemAssignment(otk), isFalse);
+    expect(choices(UserRole.admin), contains('otk'));
+    expect(choices(UserRole.admin), isNot(contains('copy')));
+    expect(choices(UserRole.brigader), isNot(contains('otk')));
+    expect(choices(UserRole.otk), isNot(contains('otk')));
+  });
+
   test('only admin can create the native Director account', () {
     final director = role('director', base: UserRole.director, system: true);
     final custom = role('copy', base: UserRole.director);

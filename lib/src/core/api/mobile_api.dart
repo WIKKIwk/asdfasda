@@ -239,6 +239,7 @@ part 'qolip/mobile_api_qolip_MobileApiQolip_methods_02.dart';
 part 'qolip/mobile_api_qolip_MobileApiQolip_methods_04.dart';
 part 'qolip/mobile_api_qolip_MobileApiQolip_methods_01.dart';
 part 'gscale/mobile_api_gscale_models_part_02.dart';
+part 'otk/mobile_api_otk.dart';
 part 'waste/mobile_api_waste.dart';
 part 'gscale/mobile_api_gscale_declarations_part_01.dart';
 part 'werka/mobile_api_werka_MobileApiWerka_methods_02.dart';

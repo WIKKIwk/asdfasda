@@ -182,6 +182,7 @@ class _NotificationRuntimeState extends State<NotificationRuntime>
       case UserRole.rezkaMaster:
       case UserRole.hr:
       case UserRole.director:
+      case UserRole.otk:
       case UserRole.chiqindiQabulchi:
       case UserRole.metalayzer:
       case UserRole.salesManager:

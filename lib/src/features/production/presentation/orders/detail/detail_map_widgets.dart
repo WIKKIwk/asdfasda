@@ -379,6 +379,14 @@ class _OrderMapProgressCardState extends State<_OrderMapProgressCard> {
                   padding: const EdgeInsets.symmetric(vertical: 8),
                   child: Column(
                     children: [
+                      if (_canViewParticipants &&
+                          AppSession.instance.profile?.role == UserRole.admin &&
+                          orderId.startsWith('zakaz-'))
+                        TextButton.icon(
+                          onPressed: () => showOtkHistory(context, orderId),
+                          icon: const Icon(Icons.qr_code_rounded),
+                          label: const Text('OTK andozalari'),
+                        ),
                       if (_loading && !_factsLoaded)
                         const Padding(
                             padding: EdgeInsets.all(16),

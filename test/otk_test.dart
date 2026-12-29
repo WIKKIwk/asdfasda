@@ -1,0 +1,256 @@
+import 'dart:convert';
+
+import 'package:accord_mobile_v2/src/app/access/route_access.dart';
+import 'package:accord_mobile_v2/src/app/app_routes.dart';
+import 'package:accord_mobile_v2/src/core/api/mobile_api.dart';
+import 'package:accord_mobile_v2/src/core/localization/app_localizations.dart';
+import 'package:accord_mobile_v2/src/core/native_bluetooth_printer.dart';
+import 'package:accord_mobile_v2/src/core/print_service.dart';
+import 'package:accord_mobile_v2/src/core/print_transport.dart';
+import 'package:accord_mobile_v2/src/core/session/session.dart';
+import 'package:flutter/services.dart';
+import 'package:accord_mobile_v2/src/core/test_mode/test_mode_controller.dart';
+import 'package:accord_mobile_v2/src/features/otk/presentation/otk_history.dart';
+import 'package:accord_mobile_v2/src/features/otk/presentation/otk_screen.dart';
+import 'package:accord_mobile_v2/src/features/shared/models/app_models.dart';
+import 'package:cupertino_ui/cupertino_ui.dart'
+    show GlobalCupertinoLocalizations;
+import 'package:flutter_localizations/flutter_localizations.dart'
+    show GlobalWidgetsLocalizations;
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+const machine = 'apparatus:default:asset-005';
+const order = {
+  'id': 'zakaz-42',
+  'order_number': '0042',
+  'title': 'Paket',
+  'customer_name': 'Accord',
+  'product_code': 'p',
+  'nodes': [
+    {'id': 'start', 'kind': 'start', 'title': 'Start'},
+    {
+      'id': 'p1',
+      'kind': 'apparatus',
+      'title': 'Bosma',
+      'apparatus_id': machine
+    },
+    {'id': 'end', 'kind': 'end', 'title': 'Paket'},
+  ],
+  'edges': [
+    {'from': 'start', 'to': 'p1'},
+    {'from': 'p1', 'to': 'end'}
+  ],
+};
+const sample = {
+  'id': '7',
+  'qr': 'OTK-7',
+  'title': 'Paket',
+  'order_id': 'zakaz-42',
+  'order_number': '0042',
+  'stage_node_id': 'p1',
+  'stage': 'Bosma',
+  'apparatus': machine,
+  'apparatus_name': 'Bosma 8',
+  'actor': 'Zebo',
+  'created_at': 1700000000,
+  'source': {'worker': 'Ali'}
+};
+SessionProfile profile(UserRole role, List<String> rights) => SessionProfile(
+    role: role,
+    displayName: 'Zebo',
+    legalName: '',
+    ref: 'otk_1',
+    phone: '',
+    avatarUrl: '',
+    capabilities: rights);
+http.Response response(Object data) => http.Response(jsonEncode(data), 200,
+    headers: {'content-type': 'application/json; charset=utf-8'});
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  setUp(() async {
+    SharedPreferences.setMockInitialValues({});
+    AppSession.instance.token = 'otk-token';
+    AppSession.instance.profile = profile(UserRole.otk, ['otk.access']);
+    await TestModeController.instance.setEnabled(false);
+  });
+  tearDown(() {
+    AppSession.instance.token = null;
+    AppSession.instance.profile = null;
+  });
+  test('OTK account has a dedicated home and no operational routes', () {
+    expect(AppSession.instance.homeRoute, AppRoutes.otkHome);
+    expect(RouteAccess.canOpen(AppRoutes.otkHome), isTrue);
+    expect(RouteAccess.canOpen(AppRoutes.apparatusQueue), isFalse);
+    expect(RouteAccess.canOpen(AppRoutes.adminProductionMapOrders), isFalse);
+    expect(RouteAccess.canOpen(AppRoutes.profile), isTrue);
+    for (final p in [
+      profile(UserRole.otk, []),
+      profile(UserRole.admin, ['otk.access']),
+      profile(UserRole.aparatchi, ['otk.access'])
+    ]) {
+      expect(
+          RouteAccess.allows(AppRoutes.otkHome, profile: p, isLoggedIn: true),
+          isFalse);
+    }
+    expect(employeeCodePrefix(UserRole.otk), '89');
+    expect(
+        AdminUserListEntry.fromJson({
+          'principal_role': 'otk',
+          'source': 'otk',
+          'id': 'otk_1',
+          'name': 'Zebo',
+          'phone': ''
+        }).kind,
+        AdminUserKind.otk);
+  });
+
+  test(
+      'sample QR identifies the sample, WIP QR binds the exact source, reprinting preserves both',
+      () async {
+    final api = MobileApi.instance;
+    final requestId = newOtkRequestId();
+    await http.runWithClient(() async {
+      final lookup = await api.otkLookup('WIP-X');
+      final saved = await api.createOtkSample(
+          requestId: requestId,
+          orderId: lookup.order!.map.id,
+          stageId: lookup.stageId,
+          apparatus: lookup.apparatus,
+          rollQr: 'WIP-X');
+      final reread = (await api.otkLookup(saved.qr)).sample!;
+      expect(reread.rollQr, 'WIP-X');
+      expect(reread.orderId, lookup.order!.map.id);
+      final label = otkLabel(reread, 'bt', 'label');
+      expect(label.toJson()['epc'], 'OTK-7');
+      expect(label.paddonLabelLines.join(' '), contains('0042'));
+      expect(label.paddonLabelLines.join(' '), contains('Bosma 8'));
+      expect(label.paddonLabelLines.join(' '), contains('Zebo'));
+    },
+        () => MockClient((req) async {
+              expect(req.headers['Authorization'], 'Bearer otk-token');
+              final row = {...sample, 'roll_qr': 'WIP-X'};
+              if (req.method == 'POST') {
+                expect(req.url.path, '/v1/mobile/otk/samples');
+                expect(jsonDecode(req.body), {
+                  'order_id': 'zakaz-42',
+                  'stage_node_id': 'p1',
+                  'apparatus': machine,
+                  'roll_qr': 'WIP-X',
+                  'request_id': requestId
+                });
+                return response(row);
+              }
+              expect(req.url.path, '/v1/mobile/otk/lookup');
+              return req.url.queryParameters['qr'] == 'OTK-7'
+                  ? response({'sample': row})
+                  : response({'order': order, 'source': sample});
+            }));
+  });
+
+  test('reject wrong order history and account changes before write', () async {
+    await http.runWithClient(() async {
+      await expectLater(MobileApi.instance.otkSamples(orderId: 'zakaz-99'),
+          throwsFormatException);
+      final write = MobileApi.instance.createOtkSample(
+          requestId: newOtkRequestId(),
+          orderId: 'zakaz-42',
+          stageId: 'p1',
+          apparatus: machine);
+      AppSession.instance.profile = profile(UserRole.admin, ['admin.access']);
+      await expectLater(write, throwsStateError);
+    },
+        () => MockClient((req) async {
+              expect(req.method, 'GET');
+              return response({
+                'samples': [sample]
+              });
+            }));
+  });
+
+  test('Bluetooth label sends a sample QR and the original order details',
+      () async {
+    const channel = MethodChannel('accord/bluetooth_printer');
+    const printer = BluetoothPrinterProfile(name: 'XP-P323B', address: 'test');
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    final calls = <MethodCall>[];
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      calls.add(call);
+      return {'ok': true};
+    });
+    final result = await PrintService.printRps(
+      otkLabel(OtkSample.fromJson(sample), printer.printer, printer.printMode),
+      bluetoothPrinter: printer,
+      transport: PrintTransport.bluetooth,
+      bluetoothQrCode: true,
+    );
+    expect(result.ok, isTrue);
+    final payload = calls.single.arguments as Map;
+    expect(calls.single.method, 'printLabel');
+    expect(payload['epc'], 'OTK-7');
+    expect(payload.containsKey('material_data_matrix'), isFalse);
+    expect((payload['paddon_label_lines'] as List).join(' '), contains('0042'));
+  });
+
+  testWidgets(
+      'order list → stage → sample QR → order history, retry uses same id',
+      (tester) async {
+    final writes = <String>[];
+    await http.runWithClient(() async {
+      await tester.pumpWidget(const MaterialApp(
+          locale: Locale('uz'),
+          localizationsDelegates: [
+            AppLocalizations.delegate,
+            GlobalMaterialLocalizations.delegate,
+            GlobalCupertinoLocalizations.delegate,
+            GlobalWidgetsLocalizations.delegate
+          ],
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: OtkScreen()));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('opened-order-zakaz-42')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Bosqichni tanlang'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('1. Bosma').first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Andoza olish'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Andoza olish').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Qayta urinish'));
+      await tester.pumpAndSettle();
+      expect(writes, hasLength(2));
+      expect(writes.first, writes.last);
+      expect(find.text('Andoza №7'), findsOneWidget);
+      expect(find.text('Chop etish'), findsOneWidget);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.textContaining('OTK-7'), findsOneWidget);
+    },
+        () => MockClient((req) async {
+              if (req.url.path.endsWith('/orders')) {
+                return response({
+                  'orders': [order],
+                  'machines': {machine: 'Bosma 8'}
+                });
+              }
+              if (req.method == 'POST') {
+                final body = jsonDecode(req.body);
+                expect(body['stage_node_id'], 'p1');
+                writes.add(body['request_id'] as String);
+                if (writes.length == 1) return http.Response('{}', 503);
+                return response(sample);
+              }
+              expect(req.url.queryParameters['order_id'], 'zakaz-42');
+              return response({
+                'samples': [if (writes.length == 2) sample]
+              });
+            }));
+  });
+}

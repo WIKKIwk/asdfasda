@@ -265,6 +265,8 @@ Route<dynamic> _appRouterOnGenerateRoute(
       return AppRouter._buildRoute(settings, const DirectorView.molds());
     case AppRoutes.directorRecent:
       return AppRouter._buildRoute(settings, const DirectorView.molds(recent:true));
+    case AppRoutes.otkHome:
+      return AppRouter._buildRoute(settings, const OtkScreen());
     case AppRoutes.hrHome:
       return AppRouter._buildRoute(settings, const DirectorView.hr());
     case AppRoutes.directorQadoq:

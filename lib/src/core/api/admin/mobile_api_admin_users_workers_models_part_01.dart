@@ -32,6 +32,8 @@ String _adminWarehouseRoleToJson(UserRole role) {
       return 'hr';
     case UserRole.director:
       return 'director';
+    case UserRole.otk:
+      return 'otk';
     case UserRole.chiqindiQabulchi:
       return 'chiqindi_qabulchi';
     case UserRole.metalayzer:

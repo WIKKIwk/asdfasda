@@ -26,6 +26,7 @@ import '../features/preparation/presentation/preparation_production_screen.dart'
 import '../features/raw_material_split/presentation/raw_material_split_screen.dart';
 import '../features/metalayzer/presentation/metalayzer_materials_screen.dart';
 import '../features/metalayzer/presentation/metalayzer_screen.dart';
+import '../features/otk/presentation/otk_screen.dart';
 import '../features/waste/presentation/waste_receiving_screen.dart';
 import '../features/waste/presentation/waste_warehouses_screen.dart';
 import '../features/waste/presentation/worker_daily_waste_screen.dart';

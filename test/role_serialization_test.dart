@@ -23,11 +23,14 @@ void main() {
       (UserRole.brigader, 'brigader', 'Brigader'),
       (UserRole.rezkaMaster, 'rezka_master', 'Rezka master'),
       (UserRole.metalayzer, 'metalayzer', 'Metalayzer'),
+      (UserRole.hr, 'hr', 'HR'),
+      (UserRole.director, 'director', 'Director'),
       (
         UserRole.chiqindiQabulchi,
         'chiqindi_qabulchi',
         'Chiqindi qabul qiluvchi'
       ),
+      (UserRole.otk, 'otk', 'OTK'),
     ];
     expect(UserRole.values, contract.map((row) => row.$1));
     for (final (role, code, label) in contract) {

@@ -91,6 +91,7 @@ const Map<String, Set<String>> routeCapabilities = {
   AppRoutes.preparationTransferHistory: {'preparation.access'},
   AppRoutes.rawMaterialSplit: {'raw_material.split'},
   AppRoutes.metalayzer: {'metalayzer.access'},
+  AppRoutes.otkHome: {'otk.access'},
   AppRoutes.wasteReceiving: {'waste.receive'},
   AppRoutes.wasteWarehouses: {'waste.receive'},
   AppRoutes.metalayzerMaterials: {'metalayzer.access'},

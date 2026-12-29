@@ -34,6 +34,13 @@ abstract final class RouteAccess {
     if (Uri.tryParse(routeName ?? '')?.path == AppRoutes.apparatusPaddons) {
       routeName = AppRoutes.apparatusPaddons;
     }
+    if (profile?.role == UserRole.otk || routeName == AppRoutes.otkHome) {
+      if (routeName == null || routeName == AppRoutes.login) return true;
+      return isLoggedIn && profile?.role == UserRole.otk &&
+          profile!.hasCapability('otk.access') &&
+          const {AppRoutes.otkHome, AppRoutes.profile, AppRoutes.pinSetupEntry,
+            AppRoutes.pinSetupConfirm}.contains(routeName);
+    }
     if (profile?.role == UserRole.hr) {
       if (routeName == null || routeName == AppRoutes.login) return true;
       return isLoggedIn && profile!.hasCapability('hr.access') &&

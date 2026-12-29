@@ -135,6 +135,9 @@ class AppSession {
     }
     if (inQadoq) return '/director-qadoq';
     final profile = this.profile!;
+    if (profile.role == UserRole.otk) {
+      return profile.hasCapability('otk.access') ? '/otk' : '/';
+    }
     if (profile.role == UserRole.hr) {
       return profile.hasCapability('hr.access') ? '/hr-home' : '/';
     }

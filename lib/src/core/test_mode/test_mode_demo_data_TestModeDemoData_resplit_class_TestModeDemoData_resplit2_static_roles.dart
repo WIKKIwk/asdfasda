@@ -21,6 +21,13 @@ const _testModeDemoDataRoles =
     system: true,
   ),
   AdminRoleDefinition(
+    id: 'otk',
+    label: 'OTK',
+    baseRole: UserRole.otk,
+    capabilityCodes: ['otk.access'],
+    system: true,
+  ),
+  AdminRoleDefinition(
     id: 'chiqindi_qabulchi',
     label: 'Chiqindi qabul qiluvchi',
     baseRole: UserRole.chiqindiQabulchi,

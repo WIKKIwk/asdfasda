@@ -44,7 +44,7 @@ extension _DirectoryList on _UserDirectoryScreenState {
   }
 
   void _selectKind(AdminUserKind kind) {
-    if (!_admin && (kind == AdminUserKind.hr || kind == AdminUserKind.director)) return;
+    if (!_admin && (kind == AdminUserKind.otk || kind == AdminUserKind.hr || kind == AdminUserKind.director)) return;
     if (_salesManager && kind != AdminUserKind.customer) return;
     _userManuallySelectedRole = true;
     if (!_director) unawaited(DirectoryRoleStore.instance.saveRole(kind));
@@ -142,6 +142,7 @@ extension _DirectoryList on _UserDirectoryScreenState {
         kind != AdminUserKind.metalayzer &&
         kind != AdminUserKind.hr &&
         kind != AdminUserKind.director &&
+        kind != AdminUserKind.otk &&
         kind != AdminUserKind.chiqindiQabulchi &&
         visibleItems.isNotEmpty &&
         (_loadingMore || _hasMore);

@@ -10,6 +10,7 @@ String? employeeCodePrefix(UserRole role) => switch (role) {
       UserRole.brigader => '93',
       UserRole.rezkaMaster => '94',
       UserRole.metalayzer => '95',
+      UserRole.otk => '89',
       UserRole.chiqindiQabulchi => '96',
       UserRole.tayyorlovIshchisi => '97',
       UserRole.director => '98',

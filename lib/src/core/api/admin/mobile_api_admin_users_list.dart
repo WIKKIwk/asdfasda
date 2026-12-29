@@ -20,6 +20,7 @@ Future<AdminUserListPage> adminUserList({
         'metalayzer' => UserRole.metalayzer,
         'hr' => UserRole.hr,
         'director' => UserRole.director,
+        'otk' => UserRole.otk,
         'chiqindi_qabulchi' => UserRole.chiqindiQabulchi,
         'sales_manager' => UserRole.salesManager,
         'material_taminotchi' ||
@@ -51,6 +52,7 @@ Future<AdminUserListPage> adminUserList({
                   UserRole.metalayzer => AdminUserKind.metalayzer,
                   UserRole.hr => AdminUserKind.hr,
                   UserRole.director => AdminUserKind.director,
+                  UserRole.otk => AdminUserKind.otk,
                   UserRole.chiqindiQabulchi => AdminUserKind.chiqindiQabulchi,
                   UserRole.salesManager => AdminUserKind.salesManager,
                   UserRole.materialTaminotchi =>

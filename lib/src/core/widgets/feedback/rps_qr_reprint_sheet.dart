@@ -24,6 +24,7 @@ class RpsQrReprintSheet extends StatefulWidget {
     required this.details,
     required this.onReprint,
     required this.errorMessage,
+    this.printLabel = 'Qayta chop etish',
     this.title = 'Chop etilgan QR',
     this.itemHeader,
     this.detailsContent,
@@ -45,6 +46,7 @@ class RpsQrReprintSheet extends StatefulWidget {
     this.showCloseButton = true,
   });
 
+  final String printLabel;
   final String title;
   final String payload;
 
@@ -302,7 +304,7 @@ class _RpsQrReprintSheetState extends State<RpsQrReprintSheet> {
                         )
                       : const Icon(Icons.print_rounded),
                   label: UrduAwareText(
-                      _printing ? 'Chop etilmoqda…' : 'Qayta chop etish'),
+                      _printing ? 'Chop etilmoqda…' : widget.printLabel),
                 ),
               ],
               if (widget.onDelete != null) ...[
