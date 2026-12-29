@@ -144,12 +144,12 @@ AdminProgressBatch? _matchingInputProgressBatch({
   required AdminProgressBatch batch,
 }) {
   for (final item in batches) {
-    final sameBatch = item.batchId.trim().isNotEmpty &&
-        item.batchId.trim() == batch.batchId.trim();
-    final sameQr = item.qrPayload.trim().isNotEmpty &&
-        item.qrPayload.trim().toUpperCase() ==
-            batch.qrPayload.trim().toUpperCase();
-    if (sameBatch || sameQr) {
+    if (matchesWipIdentity(
+      batchId: item.batchId,
+      qrPayload: item.qrPayload,
+      expectedBatchId: batch.batchId,
+      expectedQr: batch.qrPayload,
+    )) {
       return item;
     }
   }
@@ -161,15 +161,14 @@ AdminOpeningWipBatch? _matchingOpeningWipBatch({
   String batchId = '',
   String qrPayload = '',
 }) {
-  final normalizedBatchId = batchId.trim();
-  final normalizedQr = qrPayload.trim().toUpperCase();
   for (final batch in batches) {
-    final sameBatch = normalizedBatchId.isNotEmpty &&
-        batch.batchId.trim() == normalizedBatchId;
-    final sameQr = normalizedQr.isNotEmpty &&
-        batch.qrPayload.trim().toUpperCase() == normalizedQr;
-    if ((sameBatch || sameQr) &&
-        batch.wipStatus.trim().toLowerCase() == 'waiting') {
+    if (batch.wipStatus.trim().toLowerCase() == 'waiting' &&
+        matchesWipIdentity(
+          batchId: batch.batchId,
+          qrPayload: batch.qrPayload,
+          expectedBatchId: batchId,
+          expectedQr: qrPayload,
+        )) {
       return batch;
     }
   }
@@ -188,30 +187,6 @@ List<String> _queueActionMaterialBarcodes({
       if (scanned.contains(_materialBarcodeKey(assignment.barcode)))
         assignment.barcode.trim(),
   ];
-}
-
-String _queueActionQrPayload({
-  required String action,
-  required String qrPayload,
-  required String startInputQrPayload,
-}) {
-  final explicitQrPayload = qrPayload.trim();
-  if (explicitQrPayload.isNotEmpty) {
-    return explicitQrPayload;
-  }
-  return action == 'start' ? startInputQrPayload.trim() : '';
-}
-
-String _queueActionProgressBatchId({
-  required String action,
-  required String progressBatchId,
-  required String startInputBatchId,
-}) {
-  final explicitProgressBatchId = progressBatchId.trim();
-  if (explicitProgressBatchId.isNotEmpty) {
-    return explicitProgressBatchId;
-  }
-  return action == 'start' ? startInputBatchId.trim() : '';
 }
 
 bool _queueActionShouldClearStartInputProgress({
@@ -248,6 +223,10 @@ _ReadOnlyQueueActionRequest _readOnlyQueueActionRequest({
   String issueNote = '',
   String printPreflightHoldId = '',
 }) {
+  // Never fill half of an explicit identity from an earlier selection.
+  final useSelection = action == 'start' &&
+      qrPayload.trim().isEmpty &&
+      progressBatchId.trim().isEmpty;
   return _ReadOnlyQueueActionRequest(
     apparatus: prepared.apparatus,
     order: order,
@@ -284,18 +263,12 @@ _ReadOnlyQueueActionRequest _readOnlyQueueActionRequest({
         frame.toJson(),
     ],
     uom: uom,
-    qrPayload: _queueActionQrPayload(
-      action: action,
-      qrPayload: qrPayload,
-      startInputQrPayload: prepared.startInputQrPayload,
-    ),
-    progressBatchId: _queueActionProgressBatchId(
-      action: action,
-      progressBatchId: progressInput?.closingOutputBatchId.isNotEmpty == true
-          ? progressInput!.closingOutputBatchId
-          : progressBatchId,
-      startInputBatchId: prepared.startInputBatchId,
-    ),
+    qrPayload: useSelection ? prepared.startInputQrPayload.trim() : qrPayload.trim(),
+    progressBatchId: useSelection
+        ? prepared.startInputBatchId.trim()
+        : progressInput?.closingOutputBatchId.isNotEmpty == true
+            ? progressInput!.closingOutputBatchId.trim()
+            : progressBatchId.trim(),
     customerName: customerName.trim(),
     driverUrl: driverUrl,
     printTransport: printTransport,

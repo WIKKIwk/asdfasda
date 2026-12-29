@@ -1913,7 +1913,10 @@ class _ReadOnlyOrderDetailSheetState extends State<_ReadOnlyOrderDetailSheet>
               : states.printJob == null
                   ? const <UsbRpsPrintRequest>[]
                   : [states.printJob!];
-      if (states != null && printTransport.isLocal && printJobs.isNotEmpty) {
+      if (states?.printIdentityMismatch == true) {
+        _lastQueueActionPrintFailed = true;
+        _showSheetNotice(context.l10n.productionText('worker.notice.action_print_failed'));
+      } else if (states != null && printTransport.isLocal && printJobs.isNotEmpty) {
         try {
           for (final printJob in printJobs) {
             await PrintService.printRps(

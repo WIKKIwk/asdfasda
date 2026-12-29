@@ -298,6 +298,19 @@ extension MobileApiAdminQueueActionResultBackend on MobileApi {
     final legacyPrintJob = printRaw is Map && printRaw['ok'] == true
         ? parsePrintJob(printRaw)
         : (printJobs.isEmpty ? null : printJobs.first);
+    // A committed write must stay acknowledged even if its labels are unsafe.
+    // Multi-frame jobs can arrive in a different order from their batches.
+    // Individual Rezka prints are checked against their saved session slot.
+    final printIdentityMismatch = printTransport.isLocal &&
+        rezkaRecordFrameIndex == null &&
+        legacyPrintJob != null &&
+        !_wipPrintJobsMatch(
+          orderId,
+          legacyProgressBatch,
+          progressBatches,
+          printJobs,
+          legacyPrintJob,
+        );
     final parsedStates = <String, String>{
       for (final entry in raw.entries)
         entry.key.toString(): entry.value.toString(),
@@ -329,10 +342,50 @@ extension MobileApiAdminQueueActionResultBackend on MobileApi {
               requestRaw.cast<String, dynamic>(),
             )
           : null,
-      printJob: legacyPrintJob,
-      printJobs: printJobs,
+      printIdentityMismatch: printIdentityMismatch,
+      printJob: printIdentityMismatch ? null : legacyPrintJob,
+      printJobs: printIdentityMismatch ? const [] : printJobs,
     );
   }
+}
+
+bool _wipPrintJobsMatch(
+  String orderId,
+  AdminProgressBatch? primary,
+  List<AdminProgressBatch> batches,
+  List<UsbRpsPrintRequest> jobs,
+  UsbRpsPrintRequest legacyJob,
+) {
+  if (primary == null || primary.orderId.trim() != orderId.trim()) return false;
+  final ids = <String>{};
+  final remaining = <String>{};
+  var foundPrimary = false;
+  for (final batch in batches.isEmpty ? [primary] : batches) {
+    final id = batch.batchId.trim();
+    final qr = batch.qrPayload.trim().toUpperCase();
+    if (batch.orderId.trim() != orderId.trim() ||
+        id.isEmpty ||
+        qr.isEmpty ||
+        !ids.add(id) ||
+        !remaining.add(qr)) {
+      return false;
+    }
+    if (matchesWipIdentity(
+      batchId: primary.batchId,
+      qrPayload: primary.qrPayload,
+      expectedBatchId: id,
+      expectedQr: qr,
+    )) {
+      foundPrimary = true;
+    }
+  }
+  if (!foundPrimary || !remaining.contains(legacyJob.epc.trim().toUpperCase())) {
+    return false;
+  }
+  for (final job in jobs.isEmpty ? [legacyJob] : jobs) {
+    if (!remaining.remove(job.epc.trim().toUpperCase())) return false;
+  }
+  return remaining.isEmpty;
 }
 
 // One physical roll can be detached only once. The key is reproducible even

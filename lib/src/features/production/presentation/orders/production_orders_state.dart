@@ -1745,14 +1745,19 @@ class _ProductionOrdersScreenState
       orderTitle = targetOrder.map.title.trim();
       final verified = bootstrap?.validatedProgress;
       if (batch != null) {
-        if (verified == null) {
-          await MobileApi.instance.adminProgressQrLookup(
-            qrPayload,
-            apparatus: station.id,
-            orderId: targetOrderId,
-            requireActiveOrder: true,
-          );
-        } else if (verified.batchId != batch.batchId) {
+        final confirmed = verified ??
+            await MobileApi.instance.adminProgressQrLookup(
+              qrPayload,
+              apparatus: station.id,
+              orderId: targetOrderId,
+              requireActiveOrder: true,
+            );
+        if (!matchesWipIdentity(
+          batchId: confirmed.batchId,
+          qrPayload: confirmed.qrPayload,
+          expectedBatchId: batch.batchId,
+          expectedQr: batch.qrPayload,
+        )) {
           throw const MobileApiException(
             code: 'progress_qr_invalid_response',
             message: '',
@@ -1762,6 +1767,7 @@ class _ProductionOrdersScreenState
         await MobileApi.instance.adminLookupOpeningWip(
           apparatus: station.id,
           orderId: targetOrderId,
+          batchId: wip.batchId,
           qrPayload: qrPayload,
         );
       }

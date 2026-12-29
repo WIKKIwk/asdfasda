@@ -200,6 +200,16 @@ void main() {
       ),
     );
 
+    for (final index in [0, 1]) {
+      await expectLater(
+        MobileApi.instance.adminPrintOpeningWip(
+          batchId: created.batches[index].batchId,
+          qrPayload: created.batches[1 - index].qrPayload,
+          printTransport: PrintTransport.offline,
+        ),
+        throwsA(isA<MobileApiException>()),
+      );
+    }
     for (final batch in created.batches) {
       final printed = await MobileApi.instance.adminPrintOpeningWip(
         batchId: batch.batchId,

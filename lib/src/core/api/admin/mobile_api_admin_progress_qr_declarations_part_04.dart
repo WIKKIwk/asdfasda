@@ -171,6 +171,14 @@ extension MobileApiAdminProgressQr on MobileApi {
         message: 'Server QR yo‘nalishini tasdiqlamadi',
       );
     }
+    if (scoped || requireActiveOrder) {
+      _requireWipIdentity(
+        batchId: raw['batch_id']?.toString() ?? '',
+        qrPayload: raw['qr_payload']?.toString() ?? '',
+        expectedBatchId: '',
+        expectedQr: normalized,
+      );
+    }
     return AdminProgressBatch.fromJson(
       raw.cast<String, dynamic>(),
       inputRoute: route,
@@ -443,6 +451,12 @@ extension MobileApiAdminProgressQr on MobileApi {
           message: 'Progress QR topilmadi',
         );
       }
+      _requireWipIdentity(
+        batchId: batch.batchId,
+        qrPayload: batch.qrPayload,
+        expectedBatchId: normalizedBatchId,
+        expectedQr: normalizedQrPayload,
+      );
       final printJob = UsbRpsPrintRequest(
         epc: batch.qrPayload,
         itemCode: batch.labelItemCode,
@@ -511,14 +525,27 @@ extension MobileApiAdminProgressQr on MobileApi {
     final printMap = rawPrint is Map
         ? rawPrint.cast<String, dynamic>()
         : const <String, dynamic>{};
-    final batch = AdminProgressBatch.fromJson(rawBatch.cast<String, dynamic>());
+    final batch = AdminProgressBatch.fromJson({
+      ...rawBatch.cast<String, dynamic>(),
+      if (!rawBatch.containsKey('batch_id')) 'batch_id': rawBatch['id'],
+    });
+    final job = printMap['ok'] == true
+        ? UsbRpsPrintRequest.fromPrintJson(printMap,
+            completedAtUnix: batch.completedAtUnix)
+        : null;
+    if (payload['ok'] == true) {
+      _requireWipIdentity(
+        batchId: batch.batchId,
+        qrPayload: batch.qrPayload,
+        expectedBatchId: normalizedBatchId,
+        expectedQr: normalizedQrPayload,
+        job: job,
+      );
+    }
     return AdminProgressQrReprintResult(
       ok: payload['ok'] == true,
       batch: batch,
-      printJob: printMap['ok'] == true
-          ? UsbRpsPrintRequest.fromPrintJson(printMap,
-              completedAtUnix: batch.completedAtUnix)
-          : null,
+      printJob: job,
       printStatus: printMap['status']?.toString() ?? '',
     );
   }

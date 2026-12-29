@@ -663,6 +663,17 @@ extension _RezkaFramePrint on _ProgressQtyDialogState {
               code: 'rezka_output_cycle_conflict', message: '');
         }
         saved = report.frameAt(index)!;
+        final output = result.progressBatch;
+        if (output != null &&
+            !matchesWipIdentity(
+              batchId: output.batchId,
+              qrPayload: output.qrPayload,
+              expectedBatchId: saved.batchId,
+              expectedQr: saved.qrPayload,
+            )) {
+          throw const MobileApiException(
+              code: 'rezka_output_cycle_conflict', message: '');
+        }
         if (!_rezkaSavedFrameMatchesRequest(saved, input)) {
           throw const _RezkaFrameInputConflict();
         }

@@ -132,11 +132,14 @@ AdminOpeningWipPrintResult _testModePrintOpeningWip({
 }) {
   for (final record in _testModeOpeningWipRecords) {
     for (final batch in record.batches) {
-      final matchesBatch =
-          batchId.trim().isNotEmpty && batch.batchId == batchId.trim();
-      final matchesQr = qrPayload.trim().isNotEmpty &&
-          batch.qrPayload.toLowerCase() == qrPayload.trim().toLowerCase();
-      if (!matchesBatch && !matchesQr) continue;
+      if (!matchesWipIdentity(
+        batchId: batch.batchId,
+        qrPayload: batch.qrPayload,
+        expectedBatchId: batchId,
+        expectedQr: qrPayload,
+      )) {
+        continue;
+      }
       final printJob = UsbRpsPrintRequest.fromPrintJson({
         'ok': true,
         'epc': batch.qrPayload,

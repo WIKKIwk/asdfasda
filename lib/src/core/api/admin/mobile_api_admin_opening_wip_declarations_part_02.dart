@@ -29,9 +29,27 @@ extension MobileApiAdminOpeningWip on MobileApi {
         message: 'Opening WIP yaratilmadi',
       );
     }
-    return AdminOpeningWipRecord.fromJson(
-      rawRecord.cast<String, dynamic>(),
-    );
+    final record = AdminOpeningWipRecord.fromJson(rawRecord.cast<String, dynamic>());
+    final intake = record.intake;
+    final ids = <String>{};
+    final qrs = <String>{};
+    if (intake.idempotencyKey != input.idempotencyKey.trim() ||
+        intake.orderId != input.orderId.trim() ||
+        intake.intakeId.isEmpty ||
+        record.batches.length != input.batches.length ||
+        record.batches.any((batch) =>
+            batch.intakeId != intake.intakeId ||
+            batch.orderId != intake.orderId ||
+            batch.batchId.isEmpty ||
+            batch.qrPayload.isEmpty ||
+            !ids.add(batch.batchId) ||
+            !qrs.add(batch.qrPayload.toUpperCase()))) {
+      throw const MobileApiException(
+        code: 'wip_identity_mismatch',
+        message: 'Opening WIP rulonlari tasdiqlanmadi. QR chop etilmadi.',
+      );
+    }
+    return record;
   }
 
   Future<List<AdminOpeningWipRecord>> adminOpeningWipRecords({
@@ -204,9 +222,14 @@ extension MobileApiAdminOpeningWip on MobileApi {
         message: 'Opening WIP QR tasdiqlanmadi',
       );
     }
-    return AdminOpeningWipBatch.fromJson(
-      rawBatch.cast<String, dynamic>(),
+    final batch = AdminOpeningWipBatch.fromJson(rawBatch.cast<String, dynamic>());
+    _requireWipIdentity(
+      batchId: batch.batchId,
+      qrPayload: batch.qrPayload,
+      expectedBatchId: batchId,
+      expectedQr: qrPayload,
     );
+    return batch;
   }
 
   Future<List<AdminOpeningWipBatch>> adminOpeningWipCandidates({
@@ -294,9 +317,19 @@ extension MobileApiAdminOpeningWip on MobileApi {
     if (response.statusCode != 200) {
       throw _adminProductionMapException(response, 'opening_wip_print');
     }
-    return _openingWipPrintResultFromPayload(
+    final result = _openingWipPrintResultFromPayload(
       jsonDecode(response.body) as Map<String, dynamic>,
     );
+    if (result.ok) {
+      _requireWipIdentity(
+        batchId: result.batch.batchId,
+        qrPayload: result.batch.qrPayload,
+        expectedBatchId: batchId,
+        expectedQr: qrPayload,
+        job: result.printJob,
+      );
+    }
+    return result;
   }
 }
 

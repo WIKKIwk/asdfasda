@@ -313,10 +313,12 @@ class _InputProgressBatchList extends StatelessWidget {
                 batch: batches[index],
                 apparatusCatalog: apparatusCatalog,
                 selected: selectedBatch != null &&
-                    (selectedBatch!.batchId.trim() ==
-                            batches[index].batchId.trim() ||
-                        selectedBatch!.qrPayload.trim().toUpperCase() ==
-                            batches[index].qrPayload.trim().toUpperCase()),
+                    matchesWipIdentity(
+                      batchId: batches[index].batchId,
+                      qrPayload: batches[index].qrPayload,
+                      expectedBatchId: selectedBatch!.batchId,
+                      expectedQr: selectedBatch!.qrPayload,
+                    ),
               ),
             ],
           ],

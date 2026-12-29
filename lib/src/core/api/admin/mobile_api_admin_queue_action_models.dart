@@ -73,6 +73,7 @@ class AdminRezkaOutputReport {
     final frames = <AdminRecordedRezkaFrame>[];
     final indices = <int>{};
     final batches = <String>{};
+    final qrs = <String>{};
     for (final slot in raw['frames'] as List) {
       if (slot is! Map ||
           slot['frame_index'] is! int ||
@@ -96,7 +97,10 @@ class AdminRezkaOutputReport {
           !indices.add(index) ||
           (isIssue
               ? batchId.isNotEmpty || qr.isNotEmpty
-              : batchId.isEmpty || qr.isEmpty || !batches.add(batchId))) {
+              : batchId.trim().isEmpty ||
+                  qr.trim().isEmpty ||
+                  !batches.add(batchId.trim()) ||
+                  !qrs.add(qr.trim().toUpperCase()))) {
         return null;
       }
       frames.add(AdminRecordedRezkaFrame(
@@ -178,6 +182,7 @@ class AdminApparatusQueueActionResult {
     this.completionRequest,
     this.printJob,
     this.printJobs = const [],
+    this.printIdentityMismatch = false,
   });
 
   final Map<String, String> states;
@@ -200,4 +205,5 @@ class AdminApparatusQueueActionResult {
   final AdminCompletionRequestNotification? completionRequest;
   final UsbRpsPrintRequest? printJob;
   final List<UsbRpsPrintRequest> printJobs;
+  final bool printIdentityMismatch;
 }
