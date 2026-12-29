@@ -157,33 +157,6 @@ extension MobileApiAdminOpeningWip on MobileApi {
     );
   }
 
-  Future<void> adminDeleteOpeningWipBatch({
-    required String batchId,
-  }) async {
-    final normalizedBatchId = batchId.trim();
-    if (normalizedBatchId.isEmpty) {
-      throw const MobileApiException(
-        code: 'opening_wip_invalid_input',
-        message: 'Opening WIP ma’lumotlari to‘liq emas',
-      );
-    }
-    if (await TestModeController.instance.isEnabled()) {
-      _testModeDeleteOpeningWipBatch(normalizedBatchId);
-      return;
-    }
-    final uri = Uri.parse(
-      '${MobileApi.baseUrl}/v1/mobile/admin/production-maps/opening-wip',
-    ).replace(queryParameters: {'batch_id': normalizedBatchId});
-    final response = await _sendOpeningWipDeleteWithRetry(
-      () => _sendAuthorized(
-        () => _delete(uri, headers: _headers(requireToken())),
-      ),
-    );
-    if (response.statusCode != 200) {
-      throw _adminProductionMapException(response, 'opening_wip_delete');
-    }
-  }
-
   Future<AdminOpeningWipBatch> adminLookupOpeningWip({
     required String apparatus,
     required String orderId,
@@ -335,38 +308,6 @@ extension MobileApiAdminOpeningWip on MobileApi {
   }
 }
 
-Future<http.Response> _sendOpeningWipDeleteWithRetry(
-  Future<http.Response> Function() send,
-) async {
-  for (var attempt = 0; attempt < 2; attempt++) {
-    try {
-      return await send();
-    } on http.ClientException catch (error) {
-      if (attempt == 1) {
-        throw MobileApiException(
-          code: 'opening_wip_delete_transport',
-          message:
-              'Server javobi olinmadi. Opening WIP holatini yangilab qayta tekshiring: ${error.message}',
-        );
-      }
-    } on TimeoutException catch (error) {
-      if (attempt == 1) {
-        final details = error.message?.trim() ?? '';
-        throw MobileApiException(
-          code: 'opening_wip_delete_timeout',
-          message: details.isEmpty
-              ? 'Server javobi vaqtida kelmadi. Opening WIP holatini yangilab qayta tekshiring.'
-              : 'Server javobi vaqtida kelmadi. Opening WIP holatini yangilab qayta tekshiring: $details',
-        );
-      }
-    }
-  }
-  throw const MobileApiException(
-    code: 'opening_wip_delete_transport',
-    message: 'Opening WIP o‘chirish natijasi serverdan tasdiqlanmadi.',
-  );
-}
-
 AdminOpeningWipRecord _testModeCreateOpeningWip(
   AdminOpeningWipCreateInput input,
 ) {
@@ -469,7 +410,8 @@ AdminOpeningWipRecord _testModeCreateOpeningWip(
   return record;
 }
 
-void _testModeDeleteOpeningWipBatch(String batchId) {
+void _testModeDeleteOpeningWipBatch(AdminOpeningWipBatch selected, String reason, String requestId) {
+  final batchId = selected.batchId;
   final profile = AppSession.instance.workspaceProfile;
   if (profile?.isAdminOrBrigader != true) {
     throw const MobileApiException(
@@ -485,6 +427,9 @@ void _testModeDeleteOpeningWipBatch(String batchId) {
         record.batches.indexWhere((batch) => batch.batchId == batchId);
     if (batchIndex < 0) continue;
     final batch = record.batches[batchIndex];
+    if (batch.orderId != selected.orderId || batch.qrPayload != selected.qrPayload) {
+      throw const MobileApiException(code: 'opening_wip_invalid_input', message: '');
+    }
     if (batch.wipStatus.trim().toLowerCase() != 'waiting' ||
         batch.usedBySessionId.trim().isNotEmpty ||
         batch.usedByApparatus.trim().isNotEmpty ||
@@ -518,6 +463,16 @@ void _testModeDeleteOpeningWipBatch(String batchId) {
         },
       ),
     );
+    _testWipAudit.insert(0, OpeningWipAuditEntry.fromJson({
+      'sequence': _testWipAudit.length + 1,
+      'action_id': 'demo-$requestId', 'request_id': requestId,
+      'action_type': 'opening_wip_cancel', 'order_id': batch.orderId,
+      'qr_payload': batch.qrPayload, 'batch_id': batch.batchId,
+      'actor_display_name': profile?.displayName, 'actor_role': profile?.role.name,
+      'actor_ref': profile?.ref, 'reason': reason, 'source': 'long_press', 'confirmed': true,
+      'previous_status': 'waiting', 'new_status': 'void',
+      'created_at': DateTime.now().millisecondsSinceEpoch ~/ 1000,
+    }));
     final remaining = [
       for (var index = 0; index < record.batches.length; index++)
         if (index != batchIndex) record.batches[index],

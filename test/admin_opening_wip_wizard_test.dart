@@ -968,6 +968,32 @@ void main() {
 
     await tester.longPress(card);
     await tester.pumpAndSettle();
+    final confirm = find.byKey(const ValueKey('opening-wip-delete-confirm'));
+    expect(tester.widget<FilledButton>(confirm).onPressed, isNull);
+    expect(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.textContaining(record.batches.single.qrPayload),
+      ),
+      findsOneWidget,
+    );
+    await tester.enterText(find.byKey(const ValueKey('opening-wip-delete-reason')), '   ');
+    await tester.pump();
+    expect(tester.widget<FilledButton>(confirm).onPressed, isNull);
+    await tester.enterText(find.byKey(const ValueKey('opening-wip-delete-reason')), 'Xato vazn');
+    await tester.pump();
+    AppSession.instance.token = 'different-session';
+    await tester.tap(confirm);
+    await tester.pumpAndSettle();
+    expect(card, findsOneWidget);
+    expect(await MobileApi.instance.openingWipAudit(), isEmpty);
+    AppSession.instance.token = 'opening-wip-admin-token';
+    await tester.longPress(card);
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('opening-wip-delete-reason')), 'Xato vazn',
+    );
+    await tester.pump();
     await tester.tap(
       find.byKey(const ValueKey('opening-wip-delete-confirm')),
     );
@@ -979,6 +1005,12 @@ void main() {
       ),
       isEmpty,
     );
+    await tester.tap(find.byKey(const ValueKey('opening-wip-audit-tab')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Xato vazn'), findsOneWidget);
+    expect(find.textContaining('Opening WIP admin'), findsOneWidget);
+    expect(find.byKey(ValueKey('opening-wip-batch-$batchId')), findsNothing);
+
   });
 }
 

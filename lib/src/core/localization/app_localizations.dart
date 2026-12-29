@@ -7,6 +7,7 @@ import 'urdu_ui_text_translations.dart';
 
 part 'app_localizations_google.dart';
 part 'app_localizations_devices.dart';
+part 'app_localizations_wip_audit.dart';
 part 'app_localizations_credentials.dart';
 part 'app_localizations_qr_history.dart';
 part 'app_localizations_paddon_print.dart';

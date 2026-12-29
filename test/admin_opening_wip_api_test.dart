@@ -122,7 +122,7 @@ void main() {
         .having((e) => e.diagnostics['opening_wip_void']['net_kg'], 'net kg', 105.5)
         .having((e) => e.diagnostics['opening_wip_void']['voided_by_display_name'],
             'actor', 'Accord'));
-    await api.adminDeleteOpeningWipBatch(batchId: first.batchId);
+    await api.adminDeleteOpeningWipBatch(batch: first, confirmed: true, reason: "Wrong mass");
     await expectLater(api.adminOpeningWipQrReport(first.qrPayload.toLowerCase()), voided);
     await expectLater(api.adminLookupOpeningWip(apparatus: _laminationId,
         orderId: 'ORDER-1', qrPayload: first.qrPayload), voided);
@@ -131,7 +131,7 @@ void main() {
         throwsA(isA<MobileApiException>().having((e) => e.code, 'code', 'opening_wip_qr_mismatch')));
     expect((await api.adminOpeningWipCandidates(
         apparatus: _laminationId, orderId: 'ORDER-1')).single.batchId, last.batchId);
-    await api.adminDeleteOpeningWipBatch(batchId: last.batchId);
+    await api.adminDeleteOpeningWipBatch(batch: last, confirmed: true, reason: "Wrong mass");
     await expectLater(api.adminOpeningWipQrReport(last.qrPayload), voided);
     await expectLater(api.adminOpeningWipQrReport(first.qrPayload), voided);
     await expectLater(api.adminOpeningWipQrReport('UNKNOWN'),

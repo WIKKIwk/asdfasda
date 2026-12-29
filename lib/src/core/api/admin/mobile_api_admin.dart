@@ -114,6 +114,7 @@ void resetMobileApiTestModeData() {
   _testModeProductionMaps.clear();
   _testModeOpeningWipRecords.clear();
   _testModeVoidedOpeningQrs.clear();
+  _testWipAudit.clear();
   _testModeAdminItemDetailOverrides.clear();
   _testModeDeletedAdminItemCodes.clear();
   _testModeApparatus.clear();

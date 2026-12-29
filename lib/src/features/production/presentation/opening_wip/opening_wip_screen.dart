@@ -5,6 +5,8 @@ import 'package:flutter/services.dart';
 
 import '../../../../app/app_routes.dart';
 import '../../../../core/api/mobile_api.dart';
+import '../../../../core/session/session.dart';
+import '../../../../core/session/session_read_scope.dart';
 import '../../../../core/formatters/date_time_formatters.dart';
 import '../../../../core/formatters/quantity_formatters.dart';
 import '../../../../core/localization/app_localizations.dart';
@@ -38,6 +40,7 @@ import '../widgets/opened_order_list.dart';
 part 'opening_wip_wizard.dart';
 part 'batch_list.dart';
 part 'batch_labels.dart';
+part 'cancellation_audit.dart';
 
 class OpeningWipScreen extends StatefulWidget {
   const OpeningWipScreen({
@@ -66,7 +69,7 @@ class _OpeningWipScreenState extends State<OpeningWipScreen> {
     await nextFuture;
   }
 
-  void _handleCreated() {
+  void _refreshWip() {
     if (!mounted) return;
     setState(() => _listRefreshToken++);
   }
@@ -91,16 +94,22 @@ class _OpeningWipScreenState extends State<OpeningWipScreen> {
               return AppRetryState(onRetry: _reload);
             }
             final data = snapshot.data!;
+            final audit = canReadWipAudit;
             return DefaultTabController(
-              length: 2,
+              length: audit ? 3 : 2,
               child: Column(
                 children: [
                   Material(
                     color: Theme.of(context).colorScheme.surfaceContainer,
-                    child: const TabBar(
+                    child: TabBar(
                       tabs: [
-                        Tab(height: 38, text: 'Opening WIP'),
-                        Tab(height: 38, text: 'WIP list'),
+                        const Tab(height: 38, text: 'Opening WIP'),
+                        const Tab(height: 38, text: 'WIP list'),
+                        if (audit) Tab(
+                          key: const ValueKey('opening-wip-audit-tab'),
+                          height: 38,
+                          text: context.l10n.historyNavTitle,
+                        ),
                       ],
                     ),
                   ),
@@ -113,14 +122,19 @@ class _OpeningWipScreenState extends State<OpeningWipScreen> {
                           queueSnapshot: data.queueSnapshot,
                           progressDriverUrlPicker:
                               widget.progressDriverUrlPicker,
-                          onCreated: _handleCreated,
+                          onCreated: _refreshWip,
                         ),
                         _OpeningWipListTab(
                           orders: data.orders,
                           apparatusCatalog: data.apparatus,
                           refreshToken: _listRefreshToken,
+                          onCancelled: _refreshWip,
                           progressDriverUrlPicker:
                               widget.progressDriverUrlPicker,
+                        ),
+                        if (audit) _CancellationAudit(
+                          key: ValueKey(_listRefreshToken),
+                          orders: data.orders,
                         ),
                       ],
                     ),

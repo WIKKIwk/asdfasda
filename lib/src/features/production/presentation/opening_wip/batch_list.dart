@@ -7,11 +7,13 @@ class _OpeningWipListTab extends StatefulWidget {
     required this.orders,
     required this.apparatusCatalog,
     required this.refreshToken,
+    required this.onCancelled,
     this.progressDriverUrlPicker,
   });
   final List<ProductionMapSaved> orders;
   final List<AdminApparatus> apparatusCatalog;
   final int refreshToken;
+  final VoidCallback onCancelled;
   final Future<String?> Function(BuildContext context)? progressDriverUrlPicker;
 
   @override
@@ -34,7 +36,7 @@ class _OpeningWipListTabState extends State<_OpeningWipListTab> {
   void didUpdateWidget(covariant _OpeningWipListTab oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.refreshToken != widget.refreshToken) {
-      unawaited(_reload());
+      _future = _load();
     }
   }
 
@@ -211,54 +213,50 @@ class _OpeningWipListTabState extends State<_OpeningWipListTab> {
 
   Future<void> _confirmDelete(OpeningWipBatchEntry entry) async {
     final batch = entry.batch;
-    if (_deletingBatchId.isNotEmpty) return;
-    final canDelete = openingWipBatchCanDelete(batch);
-    final confirmed = await showM3ConfirmDialog(
-      context: context,
-      title: context.l10n.adminText('wip.delete.title'),
-      message: context.l10n.adminText(
-        canDelete ? 'wip.delete.message' : 'wip.delete.locked',
-      ),
-      cancelLabel: context.l10n.adminText('wip.delete.cancel'),
-      confirmLabel: context.l10n.adminText('wip.delete.confirm'),
-      destructive: true,
-      blurBackground: true,
-      verticalActions: true,
-      confirmButtonKey: const ValueKey('opening-wip-delete-confirm'),
-      cancelButtonKey: const ValueKey('opening-wip-delete-cancel'),
-    );
-    if (!mounted || confirmed != true) return;
-    if (!canDelete) {
+    if (_deletingBatchId.isNotEmpty || !canCancelOpeningWip) return;
+    final l = context.l10n;
+    if (!openingWipBatchCanDelete(batch)) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(context.l10n.adminText('wip.delete.locked')),
-        ),
+        SnackBar(content: Text(l.adminText('wip.delete.locked'))),
       );
       return;
     }
-    setState(() => _deletingBatchId = batch.batchId);
+
+    final scope = currentSessionReadScope();
+    final token = AppSession.instance.token;
+    bool current() =>
+        canCancelOpeningWip &&
+        scope == currentSessionReadScope() &&
+        token == AppSession.instance.token;
+    final order = openingWipOrderForId(widget.orders, batch.orderId);
+    _deletingBatchId = batch.batchId;
     try {
-      await MobileApi.instance.adminDeleteOpeningWipBatch(
-        batchId: batch.batchId,
-      );
-      if (!mounted) return;
-      await _reload();
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(context.l10n.adminText('wip.delete.success')),
-        ),
-      );
-    } catch (error) {
-      if (!mounted) return;
-      final message = error is MobileApiException
-          ? error.message
-          : context.l10n.adminText('wip.delete.failed');
+      final reason = await _confirmCancellation(context, batch, order);
+      if (!mounted || !current() || reason == null ||
+          ModalRoute.of(context)?.isCurrent == false) {
+        return;
+      }
+      String message;
+      try {
+        await MobileApi.instance.adminDeleteOpeningWipBatch(
+          batch: batch,
+          confirmed: true,
+          reason: reason,
+        );
+        message = l.wipCancelled;
+      } catch (error) {
+        message = error is MobileApiException && error.message.trim().isNotEmpty
+            ? error.message : l.wipUnknownResult;
+      }
+      if (!mounted || !current()) return;
+      // A lost response is not proof of failure. Read back the list and audit
+      // instead of issuing a second DELETE.
+      widget.onCancelled();
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(message)),
       );
     } finally {
-      if (mounted) setState(() => _deletingBatchId = '');
+      _deletingBatchId = '';
     }
   }
 
