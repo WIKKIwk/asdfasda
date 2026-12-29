@@ -12,7 +12,7 @@ import '../../../core/widgets/filters/expandable_filter_chip.dart';
 import '../../../core/widgets/forms/app_search_field.dart';
 import '../../../core/widgets/lists/app_segment_surface_card.dart';
 import '../../../core/widgets/navigation/surface_tab_bar.dart';
-import '../../../core/widgets/pickers/local_picker_sheet.dart';
+import '../../../core/widgets/pickers/m3_picker_sheet.dart';
 import '../../../core/widgets/scanner/raw_material_scan_dialog.dart';
 import '../../../core/widgets/shell/app_shell.dart';
 import '../../production/logic/order_identity.dart';
@@ -328,8 +328,12 @@ class _OrderSamplesState extends State<_OrderSamples> {
       : openedOrderDisplayCode(widget.order.map);
   String _title(ProductionMapChainStage s) =>
       '${widget.stages.indexOf(s) + 1}. ${s.displayTitle}';
-  String _machine(ProductionMapChainStage s) =>
-      widget.machines[s.apparatusId] ?? s.displayTitle;
+  String _machineSubtitle(ProductionMapChainStage s) {
+    final name = widget.machines[s.apparatusId]?.trim() ?? '';
+    return name.toLowerCase() == s.displayTitle.trim().toLowerCase()
+        ? ''
+        : name;
+  }
 
   Future<void> _choose() async {
     if (!_current || _busy || widget.rollQr.isNotEmpty) return;
@@ -337,15 +341,19 @@ class _OrderSamplesState extends State<_OrderSamples> {
         context: context,
         isScrollControlled: true,
         useSafeArea: true,
+        backgroundColor: Colors.transparent,
+        barrierColor: Colors.black.withValues(alpha: 0.32),
+        sheetAnimationStyle: kM3PickerSheetAnimation,
         builder: (context) => M3PickerSheet<ProductionMapChainStage>(
             title: 'Bosqichni tanlang',
             hintText: 'Bosqich yoki uskuna',
             items: widget.stages,
             itemTitle: _title,
-            itemSubtitle: _machine,
-            matchesQuery: (item, q) => '${_title(item)} ${_machine(item)}'
-                .toLowerCase()
-                .contains(q.toLowerCase()),
+            itemSubtitle: _machineSubtitle,
+            matchesQuery: (item, q) =>
+                '${_title(item)} ${_machineSubtitle(item)}'
+                    .toLowerCase()
+                    .contains(q.toLowerCase()),
             onSelected: (item) => Navigator.pop(context, item)));
     if (_current && stage != null && stage != _stage) {
       setState(() {
@@ -365,11 +373,13 @@ class _OrderSamplesState extends State<_OrderSamples> {
     });
     try {
       if (_attempt == null) {
+        final machine = _machineSubtitle(stage);
+        final stageLabel =
+            [_title(stage), if (machine.isNotEmpty) machine].join(' · ');
         final confirmed = await showM3ConfirmDialog(
             context: context,
             title: 'Andoza olish',
-            message:
-                '№$_number · ${widget.order.map.title}\n${_title(stage)} · ${_machine(stage)}',
+            message: '№$_number · ${widget.order.map.title}\n$stageLabel',
             cancelLabel: 'Bekor qilish',
             confirmLabel: 'Andoza olish');
         if (!_current || confirmed != true) return;
@@ -398,6 +408,11 @@ class _OrderSamplesState extends State<_OrderSamples> {
   Widget build(BuildContext context) {
     if (!_current) return const SizedBox.shrink();
     final stage = _stage;
+    final subtitle = stage == null
+        ? ''
+        : widget.rollQr.isNotEmpty
+            ? widget.rollQr
+            : _machineSubtitle(stage);
     return AppShell(
         title: 'Buyurtma №$_number',
         subtitle: 'OTK',
@@ -416,14 +431,10 @@ class _OrderSamplesState extends State<_OrderSamples> {
                     leading: const Icon(Icons.account_tree_outlined),
                     title: Text(
                         stage == null ? 'Bosqichni tanlang' : _title(stage)),
-                    subtitle: stage == null
+                    subtitle: subtitle.isEmpty
                         ? null
-                        : Text(
-                            widget.rollQr.isEmpty
-                                ? _machine(stage)
-                                : widget.rollQr,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis),
+                        : Text(subtitle,
+                            maxLines: 1, overflow: TextOverflow.ellipsis),
                     trailing: widget.rollQr.isEmpty
                         ? const Icon(Icons.expand_more)
                         : const Icon(Icons.qr_code),

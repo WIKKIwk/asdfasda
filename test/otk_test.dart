@@ -311,6 +311,41 @@ void main() {
   });
 
   testWidgets(
+      'OTK stage picker has a transparent background and hides repeated names',
+      (tester) async {
+    await http.runWithClient(() async {
+      await openOtk(tester);
+      await tester.tap(find.byKey(const ValueKey('opened-order-zakaz-42')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Bosqichni tanlang'));
+      await tester.pumpAndSettle();
+      final title = find.text('1. Bosma');
+      final route =
+          ModalRoute.of(tester.element(title)) as ModalBottomSheetRoute;
+      expect(route.backgroundColor, Colors.transparent);
+      expect(route.barrierColor, Colors.black.withValues(alpha: 0.32));
+      expect(find.text('Bosma'), findsNothing);
+      await tester.tap(title);
+      await tester.pumpAndSettle();
+      expect(title, findsOneWidget);
+      expect(find.text('Bosma'), findsNothing);
+      await tester.tap(find.text('Andoza olish'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Paket\n1. Bosma'), findsOneWidget);
+      expect(find.textContaining('1. Bosma ·'), findsNothing);
+    },
+        () => MockClient((req) async {
+              if (req.url.path.endsWith('/orders')) {
+                return response({
+                  'orders': [order],
+                  'machines': {machine: 'Bosma'}
+                });
+              }
+              return response({'samples': []});
+            }));
+  });
+
+  testWidgets(
       'order list → stage → sample QR → order history, retry uses same id',
       (tester) async {
     final writes = <String>[];
@@ -320,6 +355,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Bosqichni tanlang'));
       await tester.pumpAndSettle();
+      expect(find.text('Bosma 8'), findsOneWidget);
       await tester.tap(find.text('1. Bosma').first);
       await tester.pumpAndSettle();
       await tester.tap(find.text('Andoza olish'));
