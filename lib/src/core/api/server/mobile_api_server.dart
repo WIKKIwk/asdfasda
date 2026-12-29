@@ -204,6 +204,15 @@ extension MobileApiServer on MobileApi {
               : AppSession.instance.can('admin.access')
                   ? 'admin.access'
                   : null;
+      Future<bool> usable(SavedAccountSession saved) async {
+        if (saved.account.profile.role != UserRole.admin) return true;
+        try {
+          await validateSavedAdmin(saved);
+          return true;
+        } catch (_) {
+          return false;
+        }
+      }
       SavedAccountSession? fallback;
       for (final account in store.accountsForEndpoint(baseUrl)) {
         final session = await store.sessionFor(account.id);
@@ -217,6 +226,7 @@ extension MobileApiServer on MobileApi {
                 .hasCapability(requiredWorkspaceCapability)) {
           continue;
         }
+        if (!await usable(session)) continue;
         if (_sameServerAccount(currentProfile, session.account.profile)) {
           return _ServerLoginCredentials(session.phone, session.code);
         }
@@ -235,7 +245,8 @@ extension MobileApiServer on MobileApi {
                   _sameServerAccount(
                       currentProfile, activeSession.account.profile))) &&
           activeSession.phone.trim().isNotEmpty &&
-          activeSession.code.trim().isNotEmpty) {
+          activeSession.code.trim().isNotEmpty &&
+          await usable(activeSession)) {
         return _ServerLoginCredentials(
           activeSession.phone,
           activeSession.code,

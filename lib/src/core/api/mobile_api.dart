@@ -49,6 +49,7 @@ import '../network/resilient_api_read.dart';
 import '../network/api_transport_policy.dart';
 import '../session/accounts/saved_account_runtime.dart';
 import '../session/session.dart';
+import '../session/installation.dart';
 import '../test_mode/test_mode_controller.dart';
 import '../test_mode/test_mode_demo_data.dart';
 import 'dart:async';
@@ -67,6 +68,7 @@ import 'admin/apparatus_transfer_command_store.dart';
 import '../cache/order_image_cache.dart';
 
 part 'mobile_api_private_live.dart';
+part 'auth/mobile_api_devices.dart';
 part 'mobile_api_json.dart';
 part 'admin/mobile_api_admin.dart';
 part 'admin/mobile_api_admin_combos.dart';
@@ -574,6 +576,10 @@ class MobileApi {
       return response;
     }
 
+    if (owner.$2 == UserRole.admin) {
+      await _expireAdmin(token);
+      return response;
+    }
     final refreshed = await _reauthenticateFromStorage();
     if (refreshed == null ||
         refreshed != AppSession.instance.token ||

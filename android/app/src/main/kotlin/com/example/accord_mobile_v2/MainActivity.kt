@@ -85,6 +85,17 @@ class MainActivity : FlutterFragmentActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "accord/session_device")
+            .setMethodCallHandler { call, result ->
+                if (call.method == "describe") {
+                    result.success(mapOf(
+                        "model" to listOf(Build.MANUFACTURER, Build.MODEL).joinToString(" "),
+                        "os" to "Android ${Build.VERSION.RELEASE}",
+                    ))
+                } else {
+                    result.notImplemented()
+                }
+            }
         ensureNativeDockHost()
         nativeDockBridge = NativeDockChannelBridge(
             messenger = flutterEngine.dartExecutor.binaryMessenger,

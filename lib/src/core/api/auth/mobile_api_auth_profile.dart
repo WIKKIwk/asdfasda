@@ -100,7 +100,7 @@ extension MobileApiAuthProfile on MobileApi {
     final request = directTransport ? _directPost : _post;
     final http.Response response = await request(
       uri,
-      headers: {'Content-Type': 'application/json'},
+      headers: {'Content-Type': 'application/json', ...await sessionDeviceHeaders()},
       body: jsonEncode({'phone': _loginPhone(phone) ?? phone, 'code': code}),
     );
 

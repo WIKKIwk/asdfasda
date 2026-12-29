@@ -117,6 +117,22 @@ class _ProfileSettingsSheet extends StatelessWidget {
             const SizedBox(height: 22),
             Text(l10n.securityTitle, style: theme.textTheme.titleLarge),
             const SizedBox(height: 14),
+            if (canManageDevices()) ...[
+              _ProfileSettingsRowPadding(
+                child: ListTile(
+                  key: const ValueKey('profile-devices'),
+                  contentPadding: EdgeInsets.zero,
+                  leading: Icon(Icons.devices_rounded, color: scheme.primary),
+                  title: Text(l10n.activeDevices),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () => showSpringBottomSheet<void>(
+                    context: context,
+                    builder: (_) => const DeviceSessionsSheet(),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 14),
+            ],
             Text(l10n.appLockPinTitle, style: theme.textTheme.titleMedium),
             const SizedBox(height: 4),
             Text(

@@ -1,3 +1,4 @@
+import '../../../features/shared/models/app_models.dart';
 import '../../api/mobile_api.dart';
 import '../../notifications/service/push_messaging_service.dart';
 import '../../security/state/security_controller.dart';
@@ -16,6 +17,13 @@ AccountSwitchController createRuntimeAccountSwitchController() {
     ),
     clearAfterLogout: SecurityController.instance.clearForLogout,
     reauthenticateSavedSession: (session) async {
+      if (session.account.profile.role == UserRole.admin) {
+        await MobileApi.instance.validateSavedAdmin(session);
+        return RefreshedSavedAccountSession(
+          token: session.token,
+          profile: session.account.profile,
+        );
+      }
       final authenticated = session.googleLinkId == null
           ? await MobileApi.instance.authenticateAccount(
               phone: session.phone,

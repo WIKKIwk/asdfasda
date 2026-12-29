@@ -4,7 +4,7 @@ import 'dart:math';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:image_picker/image_picker.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import '../../../core/session/installation.dart';
 
 import '../../../core/api/mobile_api.dart';
 import '../../../core/session/session.dart';
@@ -30,7 +30,6 @@ class ChatStore extends ChangeNotifier {
   ChatStore._();
 
   static final ChatStore instance = ChatStore._();
-  static const _deviceIdKey = 'chat_device_id_v1';
   static const _sendTimeout = Duration(seconds: 15);
 
   final ChatRealtimeService _realtime = ChatRealtimeService();
@@ -120,16 +119,5 @@ class ChatStore extends ChangeNotifier {
     return 'client_${DateTime.now().microsecondsSinceEpoch}_$random';
   }
 
-  static Future<String> _deviceId() async {
-    final prefs = await SharedPreferences.getInstance();
-    final existing = prefs.getString(_deviceIdKey)?.trim() ?? '';
-    if (existing.isNotEmpty) return existing;
-    final random =
-        List<int>.generate(4, (_) => Random.secure().nextInt(0x7fffffff))
-            .map((value) => value.toRadixString(16).padLeft(8, '0'))
-            .join();
-    final id = 'device_$random';
-    await prefs.setString(_deviceIdKey, id);
-    return id;
-  }
+  static Future<String> _deviceId() => installationId();
 }

@@ -118,7 +118,7 @@ extension MobileApiGoogle on MobileApi {
     await _checkGoogleScope(scope);
     final response = await _post(
       Uri.parse('${MobileApi.baseUrl}/v1/mobile/auth/google'),
-      headers: {'Content-Type': 'application/json'},
+      headers: {'Content-Type': 'application/json', ...await sessionDeviceHeaders()},
       body: jsonEncode(
           {'id_token': idToken, if (linkId != null) 'link_id': linkId}),
     );

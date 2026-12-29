@@ -44,6 +44,21 @@ import firebase_messaging
     guard let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "AccordPushRegistration")
     else { return }
     let channel = FlutterMethodChannel(name: "accord/push_registration", binaryMessenger: registrar.messenger())
+    let deviceChannel = FlutterMethodChannel(name: "accord/session_device", binaryMessenger: registrar.messenger())
+    deviceChannel.setMethodCallHandler { call, result in
+      guard call.method == "describe" else {
+        result(FlutterMethodNotImplemented)
+        return
+      }
+      var hardware = utsname()
+      uname(&hardware)
+      let model = withUnsafeBytes(of: hardware.machine) { bytes in
+        String(decoding: bytes.prefix { $0 != 0 }, as: UTF8.self)
+      }
+      let device = UIDevice.current
+      result(["model": model.isEmpty ? device.model : model,
+              "os": device.systemName + " " + device.systemVersion])
+    }
     pushChannel = channel
     channel.setMethodCallHandler { [weak self] call, result in
       guard call.method == "register" else {

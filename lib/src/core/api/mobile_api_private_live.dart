@@ -37,6 +37,10 @@ extension MobileApiPrivateLive on MobileApi {
         message: 'Sessiya muddati tugadi.',
         statusCode: 401);
     Future<void> expire() async {
+      if (current() && session.profile?.role == UserRole.admin) {
+        await _expireAdmin(token);
+        return;
+      }
       final accounts = SavedAccountRuntime.instance;
       if (accounts.isInitialized) {
         final store = accounts.store;
