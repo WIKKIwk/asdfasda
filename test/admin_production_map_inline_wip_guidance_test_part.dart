@@ -5,6 +5,30 @@ const _inlineOtherOrderId = 'zakaz-inline-other';
 const _inlineWipQr = '400118D5A225166D31898C1F';
 const _inlineOtherWipQr = '400118D5A225166D31898C2F';
 
+http.Response _voidedOpeningQrResponse() => http.Response(jsonEncode({
+  'error': 'opening_wip_void',
+  'opening_wip_void': {
+    'order_id': _inlineOrderId,
+    'order_code': '0584',
+    'product': 'Kunde 70 gr Multi Fruit',
+    'finished_goods_meter': 7500,
+    'net_kg': 105.5,
+    'voided_at_unix': DateTime(2026, 12, 28, 5, 47).millisecondsSinceEpoch ~/ 1000,
+    'voided_by_display_name': 'Accord',
+    'voided_by_role': 'admin',
+  },
+}), 409);
+
+void _expectVoidedOpeningQr() {
+  final dialog = find.byKey(const ValueKey('production-wip-guidance-dialog'));
+  for (final text in ['bekor qilingan', '0584', 'Kunde 70 gr Multi Fruit',
+      '7500 m', '105.5 kg', '28.12.2026 05:47', 'Accord']) {
+    expect(find.descendant(of: dialog, matching: find.textContaining(text)),
+        findsOneWidget);
+  }
+  expect(find.byKey(const ValueKey('production-merge-confirm-dialog')), findsNothing);
+}
+
 class _InlineWipFixture {
   _InlineWipFixture(this.entrypoint, {this.station = _lamination1Id})
       : phase = entrypoint == 'start'
@@ -723,6 +747,34 @@ void _registerInlineWipGuidanceTests() {
         await scan;
         expect(fixture.mutations, isEmpty);
       }, () => MockClient(fixture.respond));
+    });
+  }
+
+  for (final entry in ['start', 'merge', 'intake', 'after lookup']) {
+    testWidgets('void Opening WIP: $entry blocks without a mutation', (tester) async {
+      final later = entry == 'after lookup';
+      final fixture = _InlineWipFixture(later ? 'start' : entry)..useOpening = true;
+      await http.runWithClient(() async {
+        await fixture.open(tester);
+        final scan = fixture.scanner(tester)(_inlineWipQr);
+        await tester.pumpAndSettle();
+        _expectVoidedOpeningQr();
+        await _closeInlineWipGuidance(tester);
+        await scan;
+        expect(fixture.mutations, isEmpty);
+        expect(find.text(AppLocalizations(const Locale('uz'))
+            .productionText('worker.progress.previous.confirmed')), findsNothing);
+        if (entry == 'start' || later) {
+          expect(tester.widget<FilledButton>(
+              find.widgetWithText(FilledButton, 'Boshlash')).onPressed, isNull);
+        }
+      }, () => MockClient((request) async {
+        if (request.url.path.endsWith(later ? '/opening-wip/lookup' : '/opening-wip/qr/report') &&
+            (jsonDecode(request.body) as Map)['qr_payload'] == _inlineWipQr) {
+          return _voidedOpeningQrResponse();
+        }
+        return fixture.respond(request);
+      }));
     });
   }
 

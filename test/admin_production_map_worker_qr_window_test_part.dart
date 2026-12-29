@@ -255,6 +255,30 @@ class _WorkerQrWindowFixture extends _InlineWipFixture {
 }
 
 void _registerWorkerQrWindowTests() {
+  testWidgets('void Opening WIP: FAB stops before scanning material notes', (tester) async {
+    final fixture = _WorkerQrWindowFixture('opening WIP');
+    await http.runWithClient(() async {
+      try {
+        await fixture.openWindow(tester);
+        await fixture.scanFab(tester);
+        _expectVoidedOpeningQr();
+        expect(fixture.mutations, isEmpty);
+        expect(fixture.requests.where((r) => r.url.path.endsWith('/production/notes/scan')),
+            isEmpty);
+      } finally {
+        dismissTopNotice();
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pumpAndSettle();
+        await fixture.events.close();
+      }
+    }, () => MockClient((request) async {
+      if (request.url.path.endsWith('/opening-wip/qr/report')) {
+        return _voidedOpeningQrResponse();
+      }
+      return fixture.respond(request);
+    }));
+  });
+
   for (final opening in [false, true]) {
     for (final status in ['in_use', 'processed']) {
       testWidgets('worker FAB WIP QR usage $status opening=$opening', (tester) async {

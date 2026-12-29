@@ -285,21 +285,7 @@ extension _ReadOnlyWorkerWipScan on _ReadOnlyOrderDetailSheetState {
     });
     _showQuickScanFeedback(ProductionQuickScanFeedback.rejected);
     try {
-      await showDialog<void>(
-        context: context,
-        builder: (context) => AlertDialog(
-          key: const ValueKey('production-wip-guidance-dialog'),
-          scrollable: true,
-          title: Text(context.l10n.productionText('worker.qr.guidance.title')),
-          content: Text(message),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(),
-              child: Text(context.l10n.productionText('worker.action.close')),
-            )
-          ],
-        ),
-      );
+      await showWipScanGuidanceDialog(context, message);
     } finally {
       if (mounted) _updateWipScanState(() => _wipGuidanceOpen = false);
     }

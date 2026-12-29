@@ -3,6 +3,8 @@ part of '../mobile_api.dart';
 final List<ProductionMapSaved> _testModeProductionMaps = [];
 
 final List<AdminOpeningWipRecord> _testModeOpeningWipRecords = [];
+final _testModeVoidedOpeningQrs =
+    <String, ({AdminOpeningWipRecord record, MobileApiException error})>{};
 
 final List<AdminApparatus> _testModeApparatus = [];
 
@@ -111,6 +113,7 @@ void resetMobileApiTestModeData() {
   _testModeOrderDocumentNumbers.clear();
   _testModeProductionMaps.clear();
   _testModeOpeningWipRecords.clear();
+  _testModeVoidedOpeningQrs.clear();
   _testModeAdminItemDetailOverrides.clear();
   _testModeDeletedAdminItemCodes.clear();
   _testModeApparatus.clear();

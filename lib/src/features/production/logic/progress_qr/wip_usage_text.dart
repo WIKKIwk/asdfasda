@@ -1,5 +1,6 @@
 import '../../../../core/api/mobile_api.dart';
 import '../../../../core/formatters/date_time_formatters.dart';
+import '../../../../core/formatters/quantity_formatters.dart';
 import '../../../../core/localization/app_localizations.dart';
 
 String? wipUsageText(AppLocalizations l10n, AdminWipUsage? usage) {
@@ -29,6 +30,9 @@ String withWipUsage(String message, AppLocalizations l10n, AdminWipUsage? usage)
 }
 
 String? wipUsageErrorText(MobileApiException error, AppLocalizations l10n) {
+  if (error.code == 'opening_wip_void') {
+    return _voidedOpeningWipText(error.diagnostics['opening_wip_void'], l10n);
+  }
   final usage = AdminWipUsage.read(error.diagnostics);
   if (usage == null) return null;
   final expected = switch (error.code) {
@@ -45,4 +49,41 @@ String? wipUsageErrorText(MobileApiException error, AppLocalizations l10n) {
     l10n,
     usage,
   );
+}
+
+String _voidedOpeningWipText(Object? detail, AppLocalizations l10n) {
+  final lines = [l10n.productionText('worker.qr.roll_void')];
+  if (detail is Map) {
+    String read(String key) => detail[key] is String ? (detail[key] as String).trim() : '';
+    void add(String key, String value) {
+      if (value.isNotEmpty) lines.add('${l10n.productionText(key)} — $value');
+    }
+
+    final code = read('order_code');
+    final id = read('order_id');
+    add('worker.qr.report.order_number',
+        code.isNotEmpty ? code : id.replaceFirst(RegExp(r'^zakaz-'), ''));
+    add('worker.qr.report.product', read('product'));
+    final meters = detail['finished_goods_meter'];
+    final net = detail['net_kg'];
+    if (meters is num && meters.isFinite && meters > 0) {
+      add('worker.daily.field.length', formatQuantityWithUnit(meters.toDouble(), 'm',
+          decimalPlaces: 3, trimTrailingZeros: true));
+    }
+    if (net is num && net.isFinite && net >= 0) {
+      add('worker.wip.info.net_weight', formatQuantityWithUnit(net.toDouble(), 'kg',
+          decimalPlaces: 6, trimTrailingZeros: true));
+    }
+    final time = detail['voided_at_unix'];
+    if (time is int && time > 0 && time < 253402300800) {
+      add('worker.qr.voided_at', formatUnixSecondsLocalDateTime(time));
+    }
+    final account = read('voided_by_display_name');
+    final role = read('voided_by_role');
+    if (account.isNotEmpty) {
+      add('worker.qr.voided_by', role.isEmpty ? account : '$account ($role)');
+    }
+  }
+  lines.add(l10n.productionText('worker.qr.void_contact'));
+  return lines.join('\n');
 }

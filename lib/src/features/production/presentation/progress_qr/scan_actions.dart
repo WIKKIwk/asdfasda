@@ -182,6 +182,17 @@ extension _ProgressScanActions
       if (!mounted) {
         return;
       }
+      if (error is MobileApiException && error.code == 'opening_wip_void') {
+        await showWipScanGuidanceDialog(
+            context, progressQrErrorMessage(error, context.l10n));
+        if (!mounted) return;
+        _applyStateChange(() {
+          _processing = false;
+          _scanStatus = _QrScanStatus.prompt;
+        });
+        await _startScanner();
+        return;
+      }
       _applyStateChange(() {
         _processing = false;
         _scanStatus = _QrScanStatus.error;

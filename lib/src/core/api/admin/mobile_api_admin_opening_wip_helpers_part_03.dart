@@ -21,6 +21,14 @@ AdminOpeningWipBatch _testModeLookupOpeningWip({
       message: 'Bu aparat sizga biriktirilmagan',
     );
   }
+  final voided = _testModeVoidedOpeningQrs[normalizedQr];
+  if (voided != null &&
+      voided.record.intake.orderId == normalizedOrderId &&
+      (normalizedBatchId.isEmpty ||
+          voided.record.batches.single.batchId == normalizedBatchId) &&
+      _testModeOpeningWipCanScanAt(voided.record, normalizedApparatus)) {
+    throw voided.error;
+  }
   for (final record in _testModeOpeningWipRecords) {
     if (record.intake.orderId.trim() != normalizedOrderId ||
         !_testModeOpeningWipCanScanAt(record, normalizedApparatus) ||

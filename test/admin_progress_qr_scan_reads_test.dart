@@ -480,6 +480,38 @@ void main() {
     }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
   }
 
+  testWidgets('void Opening WIP: stop fallback, show account, allow another QR',
+      (tester) async {
+    final paths = <String>[];
+    await http.runWithClient(() async {
+      await tester.pumpWidget(_app());
+      await _openScanner(tester);
+      await _enterManual(tester, '400118F53F18BDDCC50C7792');
+      expect(find.textContaining('This roll has been voided'), findsOneWidget);
+      expect(find.textContaining('Accord'), findsOneWidget);
+      expect(paths.last, endsWith('/opening-wip/qr/report'));
+      await tester.tap(find.widgetWithText(TextButton, 'Close'));
+      await tester.pumpAndSettle();
+      await _enterManual(tester, 'UNKNOWN');
+      expect(paths.last, endsWith('/raw-material-assignments/lookup'));
+      expect(find.textContaining('Accord'), findsNothing);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+    }, () => MockClient((request) async {
+      final path = request.url.path;
+      paths.add(path);
+      if (path == '/v1/mobile/admin/apparatus') return _catalogResponse();
+      if (path.endsWith('/opening-wip/qr/report') &&
+          request.body.contains('C50C7792')) {
+        return http.Response(jsonEncode({
+          'error': 'opening_wip_void',
+          'opening_wip_void': {'voided_by_display_name': 'Accord'},
+        }), 409);
+      }
+      return http.Response('{"error":"progress_batch_not_found"}', 404);
+    }));
+  }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
+
   testWidgets('worker production QR hands off to the apparatus queue',
       (tester) async {
     AppSession.instance.profile = _workerProfile;

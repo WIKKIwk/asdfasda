@@ -75,6 +75,7 @@ extension AppLocalizationsAstPart02 on AppLocalizations {
         'worker.error.wip_route_destination',
       'wip_route_ambiguous' => 'worker.error.wip_route_ambiguous',
       'wip_route_changed' => 'worker.error.wip_route_changed',
+      'opening_wip_void' => 'worker.qr.roll_void',
       'progress_batch_not_found' ||
       'progress_qr_not_found' =>
         'worker.qr.not_found',

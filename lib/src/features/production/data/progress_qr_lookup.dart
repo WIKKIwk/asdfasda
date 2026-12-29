@@ -29,6 +29,10 @@ Future<void> lookupProgressQr(
         onOpeningWip(await api.adminOpeningWipQrReport(payload));
         return;
       } catch (fallback) {
+        // A voided roll is a positive QR match, never a material barcode.
+        if (fallback is MobileApiException && fallback.code == 'opening_wip_void') {
+          rethrow;
+        }
         lookupError = preferredProgressQrError(lookupError, fallback);
       }
       try {

@@ -462,6 +462,24 @@ const _productionTranslationsPart07 = {
     'en': 'This roll has been voided. It cannot be started or joined. Scan a valid roll QR.',
     'ru': 'Этот рулон аннулирован. Его нельзя запустить или подключить. Отсканируйте QR действующего рулона.',
   },
+  'worker.qr.voided_at': {
+    'uz': 'Bekor qilingan vaqt',
+    'en': 'Voided at',
+    'ru': 'Время аннулирования',
+    'ur': 'منسوخی کا وقت',
+  },
+  'worker.qr.voided_by': {
+    'uz': 'Bekor qilgan akkaunt',
+    'en': 'Voided by account',
+    'ru': 'Учётная запись отмены',
+    'ur': 'منسوخ کرنے والا اکاؤنٹ',
+  },
+  'worker.qr.void_contact': {
+    'uz': 'Rulon holatini aniqlashtirish uchun administratorga murojaat qiling.',
+    'en': 'Contact an administrator to check the roll status.',
+    'ru': 'Уточните статус рулона у администратора.',
+    'ur': 'رول کی صورت حال معلوم کرنے کے لیے منتظم سے رابطہ کریں۔',
+  },
   'worker.qr.merge_changed': {
     'uz': 'Joriy rulon yoki ish bosqichi o‘zgardi. Holatni tekshirib, «Rulon ulash»ni qayta tanlang va QRni yana skanerlang.',
     'en': 'The current roll or work stage changed. Check the status, select “Join roll” again and rescan the QR.',

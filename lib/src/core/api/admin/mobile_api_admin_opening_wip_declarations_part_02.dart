@@ -105,6 +105,8 @@ extension MobileApiAdminOpeningWip on MobileApi {
       );
     }
     if (await TestModeController.instance.isEnabled()) {
+      final voided = _testModeVoidedOpeningQrs[normalizedQrPayload.toUpperCase()];
+      if (voided != null) throw voided.error;
       for (final record in _testModeOpeningWipRecords) {
         if (record.intake.status.trim().toLowerCase() != 'confirmed') {
           continue;
@@ -493,6 +495,29 @@ void _testModeDeleteOpeningWipBatch(String batchId) {
         message: 'Ishlatilgan Opening WIP rulonini o‘chirib bo‘lmaydi',
       );
     }
+    // Keep a read-only diagnostic after removing the roll from selectable
+    // and printable test data, including the last roll in an intake.
+    final gross = batch.finishedGoodsKg;
+    final tare = batch.bobinaKg;
+    _testModeVoidedOpeningQrs[batch.qrPayload.trim().toUpperCase()] = (
+      record: AdminOpeningWipRecord(intake: record.intake, batches: [batch]),
+      error: MobileApiException(
+        code: 'opening_wip_void',
+        statusCode: 409,
+        message: '',
+        diagnostics: {
+          'opening_wip_void': {
+            'order_id': batch.orderId,
+            'product': batch.labelItemName,
+            'finished_goods_meter': batch.finishedGoodsMeter,
+            if (gross != null && tare != null && gross >= tare) 'net_kg': gross - tare,
+            'voided_at_unix': DateTime.now().millisecondsSinceEpoch ~/ 1000,
+            'voided_by_display_name': profile?.displayName,
+            'voided_by_role': profile?.role.name,
+          },
+        },
+      ),
+    );
     final remaining = [
       for (var index = 0; index < record.batches.length; index++)
         if (index != batchIndex) record.batches[index],

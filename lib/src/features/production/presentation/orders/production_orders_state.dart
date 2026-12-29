@@ -1955,7 +1955,8 @@ class _ProductionOrdersScreenState
       );
     } catch (error) {
       if (!mounted || scope != currentSessionReadScope()) return;
-      if (!wipIdentified && error is MobileApiException) {
+      if (!wipIdentified && error is MobileApiException &&
+          error.code != 'opening_wip_void') {
         final notesShown = await showScannedPreparationRollNotes(
           context,
           rawMaterialBarcodeFromQr(qrPayload),
@@ -1993,20 +1994,8 @@ class _ProductionOrdersScreenState
       {IconData? icon, TopNoticeTone tone = TopNoticeTone.error}) async {
     if (!mounted || _workerQrGuidanceOpen) return;
     _workerQrGuidanceOpen = true;
-    final l10n = dialogContext.l10n;
-    unawaited(showDialog<void>(
-      context: dialogContext,
-      builder: (context) => AlertDialog(
-        key: const ValueKey('production-wip-guidance-dialog'),
-        scrollable: true,
-        title: Text(l10n.productionText('worker.qr.guidance.title')),
-        content: Text(message),
-        actions: [TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: Text(l10n.productionText('worker.action.close')),
-        )],
-      ),
-    ).whenComplete(() => _workerQrGuidanceOpen = false));
+    unawaited(showWipScanGuidanceDialog(dialogContext, message)
+        .whenComplete(() => _workerQrGuidanceOpen = false));
   }
 
   String _workerQrLoadedRollText(

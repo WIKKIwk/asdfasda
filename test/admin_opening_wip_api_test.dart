@@ -99,6 +99,45 @@ void main() {
     expect(record.batches.single.bobinaKg, 1.1);
   });
 
+  test('void Opening WIP: only the cancelled QR is blocked across scans', () async {
+    AppSession.instance.profile = const SessionProfile(
+      role: UserRole.admin, displayName: 'Accord', ref: 'admin-test',
+      legalName: '', phone: '', avatarUrl: '', capabilities: ['admin.access'],
+    );
+    final api = MobileApi.instance;
+    await api.adminSaveProductionMap(_openingWipMap());
+    const roll = AdminOpeningWipBatchInput(
+      quantityBasis: AdminOpeningWipQuantityBasis.measured,
+      finishedGoodsMeter: 7500, finishedGoodsKg: 107, bobinaKg: 1.5,
+    );
+    final created = await api.adminCreateOpeningWip(const AdminOpeningWipCreateInput(
+      idempotencyKey: 'void-test', orderId: 'ORDER-1',
+      sourceApparatus: _printingId, sourceStageNodeId: 'printing',
+      batches: [roll, roll],
+    ));
+    final first = created.batches.first;
+    final last = created.batches.last;
+    final voided = throwsA(isA<MobileApiException>()
+        .having((e) => e.code, 'code', 'opening_wip_void')
+        .having((e) => e.diagnostics['opening_wip_void']['net_kg'], 'net kg', 105.5)
+        .having((e) => e.diagnostics['opening_wip_void']['voided_by_display_name'],
+            'actor', 'Accord'));
+    await api.adminDeleteOpeningWipBatch(batchId: first.batchId);
+    await expectLater(api.adminOpeningWipQrReport(first.qrPayload.toLowerCase()), voided);
+    await expectLater(api.adminLookupOpeningWip(apparatus: _laminationId,
+        orderId: 'ORDER-1', qrPayload: first.qrPayload), voided);
+    await expectLater(api.adminLookupOpeningWip(apparatus: _laminationId,
+        orderId: 'ORDER-1', batchId: last.batchId, qrPayload: first.qrPayload),
+        throwsA(isA<MobileApiException>().having((e) => e.code, 'code', 'opening_wip_qr_mismatch')));
+    expect((await api.adminOpeningWipCandidates(
+        apparatus: _laminationId, orderId: 'ORDER-1')).single.batchId, last.batchId);
+    await api.adminDeleteOpeningWipBatch(batchId: last.batchId);
+    await expectLater(api.adminOpeningWipQrReport(last.qrPayload), voided);
+    await expectLater(api.adminOpeningWipQrReport(first.qrPayload), voided);
+    await expectLater(api.adminOpeningWipQrReport('UNKNOWN'),
+        throwsA(isA<MobileApiException>().having((e) => e.code, 'code', 'opening_wip_qr_not_found')));
+  });
+
   test('test mode creates idempotently, lists, and prepares every roll QR',
       () async {
     await MobileApi.instance.adminSaveProductionMap(_openingWipMap());
