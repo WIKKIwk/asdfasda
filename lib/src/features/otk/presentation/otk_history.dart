@@ -4,18 +4,25 @@ import '../../../app/access/route_access.dart';
 import '../../../app/app_routes.dart';
 import '../../../core/api/mobile_api.dart';
 import '../../../core/formatters/date_time_formatters.dart';
+import '../../../core/localization/app_localizations.dart';
 import '../../../core/native_usb_printer.dart';
 import '../../../core/print_service.dart';
 import '../../../core/session/session_read_scope.dart';
 import '../../../core/widgets/feedback/rps_qr_reprint_sheet.dart';
+import '../../../core/widgets/lists/expandable_section_header.dart';
 import '../../../core/widgets/lists/history_event_row.dart';
 import '../../../core/widgets/lists/m3_segmented_list.dart';
 import '../../../core/widgets/shell/app_shell.dart';
+import '../../production/logic/canonical_apparatus_groups.dart';
+import '../../production/models/production_map_models.dart';
 import '../../shared/presentation/widgets/worker_wip_details_sheet.dart';
+import '../logic/otk_sample_stages.dart';
 import 'otk_navigation.dart';
 
 Future<void> showOtkHistory(BuildContext context, String orderId,
-        {bool canPrint = false, String? orderLabel}) =>
+        {bool canPrint = false,
+        String? orderLabel,
+        ProductionMapDefinition? map}) =>
     Navigator.of(context).push<void>(MaterialPageRoute(
         builder: (_) => AppShell(
             title: 'OTK andozalari',
@@ -24,10 +31,8 @@ Future<void> showOtkHistory(BuildContext context, String orderId,
             nativeTopBar: true,
             bottom:
                 RouteAccess.canOpen(AppRoutes.otkHome) ? const OtkDock() : null,
-            child: OtkHistory(
-                orderId: orderId,
-                canPrint: canPrint,
-                showOrder: orderLabel == null))));
+            child:
+                OtkHistory(orderId: orderId, canPrint: canPrint, map: map))));
 
 String otkError(Object error) => error is MobileApiException
     ? error.message
@@ -107,12 +112,9 @@ Future<void> showOtkSample(BuildContext context, OtkSample sample,
 
 class OtkHistory extends StatefulWidget {
   const OtkHistory(
-      {super.key,
-      this.orderId = '',
-      required this.canPrint,
-      this.showOrder = true});
+      {super.key, required this.orderId, required this.canPrint, this.map});
   final String orderId;
-  final bool showOrder;
+  final ProductionMapDefinition? map;
   final bool canPrint;
   @override
   State<OtkHistory> createState() => _OtkHistoryState();
@@ -121,6 +123,7 @@ class OtkHistory extends StatefulWidget {
 class _OtkHistoryState extends State<OtkHistory> {
   final _scope = currentSessionReadScope();
   final _rows = <OtkSample>[];
+  final _collapsed = <String>{};
   bool _loading = false, _more = false;
   String? _error;
   @override
@@ -136,13 +139,26 @@ class _OtkHistoryState extends State<OtkHistory> {
       _error = null;
     });
     try {
-      final page = await MobileApi.instance.otkSamples(
-          orderId: widget.orderId, before: append ? _rows.last.id : '0');
-      if (!mounted || _scope != currentSessionReadScope()) return;
+      final rows = <OtkSample>[];
+      var before = append ? _rows.last.id : '0';
+      bool more;
+      do {
+        final page = await MobileApi.instance
+            .otkSamples(orderId: widget.orderId, before: before);
+        if (!mounted || _scope != currentSessionReadScope()) return;
+        rows.addAll(page.samples);
+        more = page.more;
+        // A stage can span pages. Collect the order before showing stage counts.
+        if (!more || widget.map == null) break;
+        if (page.samples.isEmpty || page.samples.last.id == before) {
+          throw const FormatException('Andozalar sahifasi takrorlandi');
+        }
+        before = page.samples.last.id;
+      } while (more);
       setState(() {
         if (!append) _rows.clear();
-        _rows.addAll(page.samples);
-        _more = page.more;
+        _rows.addAll(rows);
+        _more = more;
       });
     } catch (e) {
       if (mounted) setState(() => _error = otkError(e));
@@ -151,9 +167,71 @@ class _OtkHistoryState extends State<OtkHistory> {
     }
   }
 
+  Widget _sampleRow(List<OtkSample> rows, int index) {
+    final row = rows[index];
+    final timestamp = formatUnixSecondsLocalDateTime(row.createdAt).split(' ');
+    final grouped = widget.map != null;
+    final details = [if (grouped) row.qr, row.actor, timestamp.first]
+        .where((value) => value.isNotEmpty)
+        .join(' · ');
+    return HistoryEventRow(
+      key: ValueKey(row.qr),
+      slot: M3SegmentedListGeometry.standaloneListSlotForIndex(
+          index, rows.length),
+      icon: Icons.qr_code_rounded,
+      title: grouped
+          ? (row.apparatus.trim().isEmpty ? row.stage : row.apparatus)
+          : '${row.qr} · №${row.number} · ${row.title}',
+      subtitle: grouped ? details : '${row.stage}\n$details',
+      timeLabel: timestamp.last,
+      onTap: () {
+        if (_scope == currentSessionReadScope()) {
+          showOtkSample(context, row, canPrint: widget.canPrint);
+        }
+      },
+    );
+  }
+
+  String _stageLabel(OtkSampleStage stage) {
+    if (stage.label.isNotEmpty) return stage.label;
+    final first = stage.samples.first;
+    final group = CanonicalApparatusGroup(
+        operation: first.operation, apparatus: const []);
+    if (group.isClassified) {
+      return canonicalApparatusGroupLabel(group, context.l10n);
+    }
+    return first.stage;
+  }
+
+  Widget _section(OtkSampleStage stage, int index) {
+    final expanded = !_collapsed.contains(stage.key);
+    final rows = stage.samples;
+    return M3SegmentSpacedColumn(
+      children: [
+        ExpandableSectionHeader(
+          title:
+              '${index + 1}. ${_stageLabel(stage)} · ${rows.length} ta andoza',
+          expanded: expanded,
+          onTap: () => setState(() {
+            if (expanded) {
+              _collapsed.add(stage.key);
+            } else {
+              _collapsed.remove(stage.key);
+            }
+          }),
+        ),
+        if (expanded)
+          for (var i = 0; i < rows.length; i++) _sampleRow(rows, i),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     if (_scope != currentSessionReadScope()) return const SizedBox.shrink();
+    final map = widget.map;
+    final groups = map == null ? null : otkSampleStages(map, _rows);
+    final count = groups?.length ?? _rows.length;
     return RefreshIndicator(
         onRefresh: _load,
         child: ListView.separated(
@@ -161,9 +239,9 @@ class _OtkHistoryState extends State<OtkHistory> {
             padding: const EdgeInsets.only(top: M3SegmentedListGeometry.gap),
             separatorBuilder: (_, __) =>
                 const SizedBox(height: M3SegmentedListGeometry.gap),
-            itemCount: _rows.length + 1,
+            itemCount: count + 1,
             itemBuilder: (context, index) {
-              if (index == _rows.length) {
+              if (index == count) {
                 if (_loading) return const LinearProgressIndicator();
                 if (_error != null) {
                   return TextButton(onPressed: _load, child: Text(_error!));
@@ -180,27 +258,9 @@ class _OtkHistoryState extends State<OtkHistory> {
                             child: Text('Hali andoza olinmagan')))
                     : const SizedBox.shrink();
               }
-              final row = _rows[index];
-              final timestamp =
-                  formatUnixSecondsLocalDateTime(row.createdAt).split(' ');
-              final details = [row.actor, timestamp.first]
-                  .where((value) => value.isNotEmpty)
-                  .join(' · ');
-              return HistoryEventRow(
-                slot: M3SegmentedListGeometry.standaloneListSlotForIndex(
-                    index, _rows.length),
-                icon: Icons.qr_code_rounded,
-                title: widget.showOrder
-                    ? '${row.qr} · №${row.number} · ${row.title}'
-                    : row.qr,
-                subtitle: '${row.stage}\n$details',
-                timeLabel: timestamp.last,
-                onTap: () {
-                  if (_scope == currentSessionReadScope()) {
-                    showOtkSample(context, row, canPrint: widget.canPrint);
-                  }
-                },
-              );
+              return groups == null
+                  ? _sampleRow(_rows, index)
+                  : _section(groups[index], index);
             }));
   }
 }

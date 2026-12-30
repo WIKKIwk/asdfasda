@@ -177,7 +177,9 @@ class _OtkScreenState extends State<OtkScreen>
         ? order.documentOrderNumber
         : openedOrderDisplayCode(order.map);
     await showOtkHistory(context, order.map.id,
-        canPrint: true, orderLabel: '№$number · ${order.map.title}');
+        map: order.map,
+        canPrint: true,
+        orderLabel: '№$number · ${order.map.title}');
   }
 
   Future<void> _scan() async {
@@ -498,7 +500,7 @@ class _OrderSamplesState extends State<_OrderSamples> {
               child: OtkHistory(
                   key: ValueKey(_version),
                   orderId: widget.order.map.id,
-                  showOrder: false,
+                  map: widget.order.map,
                   canPrint: true)),
         ]));
   }

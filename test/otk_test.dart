@@ -16,8 +16,10 @@ import 'package:accord_mobile_v2/src/core/print_transport.dart';
 import 'package:accord_mobile_v2/src/core/session/session.dart';
 import 'package:flutter/services.dart';
 import 'package:accord_mobile_v2/src/core/test_mode/test_mode_controller.dart';
+import 'package:accord_mobile_v2/src/features/otk/logic/otk_sample_stages.dart';
 import 'package:accord_mobile_v2/src/features/otk/presentation/otk_history.dart';
 import 'package:accord_mobile_v2/src/features/otk/presentation/otk_screen.dart';
+import 'package:accord_mobile_v2/src/features/production/models/production_map_models.dart';
 import 'package:accord_mobile_v2/src/features/shared/models/app_models.dart';
 import 'package:cupertino_ui/cupertino_ui.dart'
     show GlobalCupertinoLocalizations;
@@ -316,8 +318,10 @@ void main() {
       expect(tester.widget<AppNavigationBar>(dock).selectedIndex, 0);
       final samples = find.byType(HistoryEventRow);
       expect(samples, findsNWidgets(2));
-      expect(find.text('OTK-7'), findsOneWidget);
-      expect(find.text('OTK-6'), findsOneWidget);
+      expect(find.text('1. Bosma · 2 ta andoza'), findsOneWidget);
+      expect(find.text('Bosma 8'), findsNWidgets(2));
+      expect(find.textContaining('OTK-7'), findsOneWidget);
+      expect(find.textContaining('OTK-6'), findsOneWidget);
       await tester.tap(samples.first);
       await tester.pumpAndSettle();
       expect(find.text('Andoza №7'), findsOneWidget);
@@ -376,6 +380,117 @@ void main() {
                 'samples': [
                   sample,
                   {...sample, 'id': '6', 'qr': 'OTK-6'}
+                ]
+              });
+            }));
+  });
+
+  test('OTK keeps archived samples separate after a machine is replaced', () {
+    final map = ProductionMapDefinition.fromJson(order);
+    final saved = OtkSample.fromJson({
+      ...sample,
+      'id': '6',
+      'qr': 'OTK-6',
+      'apparatus': 'apparatus:default:asset-009',
+    });
+    final stages = otkSampleStages(map, [saved, OtkSample.fromJson(sample)]);
+    expect(stages.map((s) => s.samples.single.qr), ['OTK-7', 'OTK-6']);
+  });
+
+  testWidgets(
+      'OTK follows map stages, groups alternatives across pages and keeps repeated visits separate',
+      (tester) async {
+    await tester.binding.setSurfaceSize(const Size(390, 950));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    const lam1 = 'apparatus:default:asset-006';
+    const lam2 = 'apparatus:default:asset-007';
+    Map<String, dynamic> node(String id, String apparatus,
+            [String group = '']) =>
+        {
+          'id': id,
+          'kind': 'apparatus',
+          'apparatus_id': apparatus,
+          'alternative_group_id': group,
+          'title': id
+        };
+    final map = ProductionMapDefinition.fromJson({
+      ...order,
+      'nodes': [
+        {'id': 'start', 'kind': 'start'},
+        node('again', lam1),
+        node('lam1', lam1, 'pair'),
+        node('lam2', lam2, 'pair'),
+        node('p1', machine),
+        node('empty', machine),
+      ],
+      'edges': [
+        {'from': 'start', 'to': 'p1'},
+        for (final id in ['lam1', 'lam2']) ...[
+          {'from': 'p1', 'to': id},
+          {'from': id, 'to': 'again'},
+        ],
+        {'from': 'again', 'to': 'empty'},
+      ],
+    });
+    Map<String, dynamic> row(int id, String stage, String apparatus) => {
+          ...sample,
+          'id': '$id',
+          'qr': 'OTK-$id',
+          'stage_node_id': stage,
+          'apparatus': apparatus,
+          'operation': 'laminate',
+          'apparatus_name':
+              apparatus == lam1 ? 'Laminatsiya 1' : 'Laminatsiya 2',
+        };
+    await http.runWithClient(() async {
+      await openOtk(tester);
+      showOtkHistory(tester.element(find.byType(OtkScreen)), map.id,
+          map: map, canPrint: true);
+      await tester.pumpAndSettle();
+      final titles = tester
+          .widgetList<HistoryEventRow>(find.byType(HistoryEventRow))
+          .map((w) => w.title);
+      expect(titles, [
+        'Bosma 8',
+        'Laminatsiya 1',
+        'Laminatsiya 1',
+        'Laminatsiya 2',
+        'Laminatsiya 1'
+      ]);
+      expect(find.text('1. Bosma aparat · 1 ta andoza'), findsOneWidget);
+      final pair = find.text('2. Laminatsiya · 3 ta andoza');
+      expect(pair, findsOneWidget);
+      expect(find.text('3. Laminatsiya · 1 ta andoza'), findsOneWidget);
+      await tester.tap(pair);
+      await tester.pumpAndSettle();
+      expect(find.byType(HistoryEventRow), findsNWidgets(2));
+      expect(find.textContaining('OTK-11'), findsOneWidget);
+      await tester.tap(pair);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Laminatsiya 2'));
+      await tester.pumpAndSettle();
+      expect(find.text('Andoza №10'), findsOneWidget);
+    },
+        () => MockClient((req) async {
+              if (req.url.path.endsWith('/orders')) {
+                return response({
+                  'orders': [order],
+                  'machines': {machine: 'Bosma 8'}
+                });
+              }
+              expect(req.url.queryParameters['order_id'], map.id);
+              if (req.url.queryParameters['before'] == '0') {
+                return response({
+                  'samples': [row(11, 'again', lam1), row(10, 'lam2', lam2)],
+                  'more': true
+                });
+              }
+              expect(req.url.queryParameters['before'], '10');
+              return response({
+                'samples': [
+                  row(9, 'lam1', lam1),
+                  row(8, 'lam1', lam1),
+                  {...sample, 'operation': 'print'}
                 ]
               });
             }));
@@ -452,8 +567,8 @@ void main() {
       final rows = find.byType(HistoryEventRow);
       expect(rows, findsNWidgets(2));
       final first = tester.widget<HistoryEventRow>(rows.first);
-      expect(first.title, 'OTK-7');
-      expect(first.subtitle, startsWith('Bosma\nZebo · '));
+      expect(first.title, 'Bosma 8');
+      expect(first.subtitle, startsWith('OTK-7 · Zebo · '));
       expect(first.timeLabel, matches(RegExp(r'^\d{2}:\d{2}$')));
       final card = tester.getRect(rows.first);
       final screen = tester.getRect(find.byType(Scaffold).last);

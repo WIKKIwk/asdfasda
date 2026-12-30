@@ -14,6 +14,7 @@ class OtkSample {
         ].whereType<String>().firstWhere((s) => s.trim().isNotEmpty),
         stageId = data['stage_node_id'] as String,
         stage = data['stage'] as String,
+        operation = data['operation'] as String? ?? '',
         apparatusId = data['apparatus'] as String,
         apparatus =
             data['apparatus_name'] as String? ?? data['stage'] as String,
@@ -32,6 +33,7 @@ class OtkSample {
       number,
       stageId,
       stage,
+      operation,
       apparatusId,
       apparatus,
       actor,
