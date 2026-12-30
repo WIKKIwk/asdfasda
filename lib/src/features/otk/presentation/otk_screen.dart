@@ -448,6 +448,7 @@ class _OrderSamplesState extends State<_OrderSamples> {
         title: 'Buyurtma №$_number',
         subtitle: 'OTK',
         nativeTopBar: true,
+        bottom: const OtkDock(),
         contentPadding: const EdgeInsets.symmetric(horizontal: 2),
         child:
             Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [

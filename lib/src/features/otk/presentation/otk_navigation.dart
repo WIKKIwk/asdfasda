@@ -22,11 +22,8 @@ class OtkDock extends StatelessWidget {
             selectedIcon: Icons.fact_check_rounded,
             active: !profile,
             routeName: AppRoutes.otkHome,
-            onTap: () {
-              if (profile) {
-                AppRootNavigation.replaceRootRoute(context, AppRoutes.otkHome);
-              }
-            },
+            onTap: () =>
+                AppRootNavigation.replaceRootRoute(context, AppRoutes.otkHome),
           ),
           RoleDockDestination(
             id: 'otk-profile',

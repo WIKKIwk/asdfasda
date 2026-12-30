@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../app/access/route_access.dart';
+import '../../../app/app_routes.dart';
 import '../../../core/api/mobile_api.dart';
 import '../../../core/formatters/date_time_formatters.dart';
 import '../../../core/native_usb_printer.dart';
@@ -10,6 +12,7 @@ import '../../../core/widgets/lists/history_event_row.dart';
 import '../../../core/widgets/lists/m3_segmented_list.dart';
 import '../../../core/widgets/shell/app_shell.dart';
 import '../../shared/presentation/widgets/worker_wip_details_sheet.dart';
+import 'otk_navigation.dart';
 
 Future<void> showOtkHistory(BuildContext context, String orderId,
         {bool canPrint = false, String? orderLabel}) =>
@@ -19,6 +22,8 @@ Future<void> showOtkHistory(BuildContext context, String orderId,
             subtitle: orderLabel ?? orderId,
             contentPadding: const EdgeInsets.symmetric(horizontal: 2),
             nativeTopBar: true,
+            bottom:
+                RouteAccess.canOpen(AppRoutes.otkHome) ? const OtkDock() : null,
             child: OtkHistory(
                 orderId: orderId,
                 canPrint: canPrint,

@@ -313,6 +313,7 @@ void main() {
       await tester.tap(group);
       await tester.pumpAndSettle();
       expect(find.text('Andoza olish'), findsNothing);
+      expect(tester.widget<AppNavigationBar>(dock).selectedIndex, 0);
       final samples = find.byType(HistoryEventRow);
       expect(samples, findsNWidgets(2));
       expect(find.text('OTK-7'), findsOneWidget);
@@ -323,7 +324,7 @@ void main() {
       expect(find.text('Qayta chop etish'), findsOneWidget);
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
-      await tester.binding.handlePopRoute();
+      await tester.tap(find.descendant(of: dock, matching: find.text('OTK')));
       await tester.pumpAndSettle();
       expect(tester.widget<AppSearchField>(search).controller.text, '0042');
       await tester.drag(find.byType(TabBarView), const Offset(330, 0));
@@ -386,6 +387,14 @@ void main() {
     await http.runWithClient(() async {
       await openOtk(tester);
       await tester.tap(find.byKey(const ValueKey('opened-order-zakaz-42')));
+      await tester.pumpAndSettle();
+      final dock = find.byType(AppNavigationBar);
+      expect(tester.widget<AppNavigationBar>(dock).selectedIndex, 0);
+      await tester
+          .tap(find.descendant(of: dock, matching: find.text('Profil')));
+      await tester.pumpAndSettle();
+      expect(find.byType(ProfileScreen), findsOneWidget);
+      await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
       await tester.tap(find.text('Bosqichni tanlang'));
       await tester.pumpAndSettle();
