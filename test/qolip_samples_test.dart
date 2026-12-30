@@ -76,6 +76,26 @@ void main() {
     }
   });
 
+  test('qolipchi reprint keeps the full QR when a row number is reused',
+      () async {
+    const token = '23EA1782B7084B41942AD03668677177';
+    const qr = 'QA-14-$token';
+    final saved = {...row, 'qr': qr};
+    final api = MobileApi.instance;
+    await http.runWithClient(() async {
+      final value = await api.lookupQolipSample(qr);
+      expect(qolipSampleLabel(value, 'bt', 'label').toJson()['epc'], qr);
+      await expectLater(api.lookupQolipSample('QA-14'), throwsFormatException);
+      await expectLater(
+          api.lookupQolipSample('QA-14-23EA1782B7084B41942AD03668677178'),
+          throwsFormatException);
+    }, () => MockClient((req) async => reply(saved)));
+    for (final invalid in ['OTK-14-$token', 'QA-1-$token', 'QA-14-ABC']) {
+      expect(() => QolipSample.fromJson({...saved, 'qr': invalid}),
+          throwsFormatException);
+    }
+  });
+
   test('lookup and reprint keep the original sample and never create a new one',
       () async {
     var reads = 0;

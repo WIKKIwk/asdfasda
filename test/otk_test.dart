@@ -117,6 +117,24 @@ void main() {
         AdminUserKind.otk);
   });
 
+  test('OTK reprint keeps the full QR when a row number is reused', () async {
+    const token = '23EA1782B7084B41942AD03668677177';
+    const qr = 'OTK-7-$token';
+    final saved = {...sample, 'qr': qr};
+    final api = MobileApi.instance;
+    await http.runWithClient(() async {
+      final value = (await api.otkLookup(qr)).sample!;
+      expect(otkLabel(value, 'bt', 'label').toJson()['epc'], qr);
+      await expectLater(api.otkLookup('OTK-7'), throwsFormatException);
+      await expectLater(api.otkLookup('OTK-7-23EA1782B7084B41942AD03668677178'),
+          throwsFormatException);
+    }, () => MockClient((req) async => response({'sample': saved})));
+    for (final invalid in ['QA-7-$token', 'OTK-1-$token', 'OTK-7-ABC']) {
+      expect(() => OtkSample.fromJson({...saved, 'qr': invalid}),
+          throwsFormatException);
+    }
+  });
+
   test(
       'sample QR identifies the sample, WIP QR binds the exact source, reprinting preserves both',
       () async {

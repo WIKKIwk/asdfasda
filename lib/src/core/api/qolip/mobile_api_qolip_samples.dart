@@ -25,8 +25,7 @@ class QolipSample {
         actor = data['actor'] as String,
         warehouse = data['warehouse'] as String,
         createdAt = data['created_at'] as int {
-    if (!RegExp(r'^[1-9][0-9]*$').hasMatch(id) ||
-        qr != 'QA-$id' ||
+    if (!_validSampleQr('QA', id, qr) ||
         code.trim().isEmpty ||
         warehouse.trim().isEmpty) {
       throw const FormatException('Andoza ma’lumoti noto‘g‘ri');

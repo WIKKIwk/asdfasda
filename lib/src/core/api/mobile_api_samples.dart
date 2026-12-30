@@ -1,5 +1,15 @@
 part of 'mobile_api.dart';
 
+// Only legacy labels end at the row number. Preserve the complete token
+// returned by the server for scanning, reprinting and post-restore lookups.
+bool _validSampleQr(String prefix, String id, String qr) {
+  if (!RegExp(r'^[1-9][0-9]{0,18}$').hasMatch(id)) return false;
+  final number = '$prefix-$id';
+  return qr == number ||
+      (qr.startsWith('$number-') &&
+          RegExp(r'^[0-9A-F]{32}$').hasMatch(qr.substring(number.length + 1)));
+}
+
 String newSampleRequestId() {
   final random = waste_math.Random.secure();
   return base64UrlEncode(List.generate(18, (_) => random.nextInt(256)));

@@ -22,7 +22,7 @@ class OtkSample {
         worker = data['source']?['worker'] as String? ?? '',
         rollQr = data['roll_qr'] as String? ?? '',
         createdAt = data['created_at'] as int {
-    if (qr != 'OTK-$id' || id.isEmpty || orderId.isEmpty || stageId.isEmpty) {
+    if (!_validSampleQr('OTK', id, qr) || orderId.isEmpty || stageId.isEmpty) {
       throw const FormatException('Andoza ma’lumoti noto‘g‘ri');
     }
   }
