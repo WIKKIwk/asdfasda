@@ -375,6 +375,8 @@ class BluetoothPrinterChannel(
 
         when {
             label.isQolipCell -> printQolipCell(printer, label)
+            label.labelKind == "sample" || label.labelKind == "sample_compact" ->
+                printSampleLabel(printer, label)
             label.isRawMaterialPaddon -> printRawMaterialPaddonLabel(printer, label)
             label.labelKind == "paddon_code" -> printPaddonLabel(printer, label)
             label.isWasteBin -> printCompactFieldsLabel(
@@ -753,6 +755,26 @@ class BluetoothPrinterChannel(
         )
     }
 
+    private fun printSampleLabel(printer: TSPLPrinter, label: BluetoothLabelRequest) {
+        val width = if (label.usesCompactLabel) COMPACT_LABEL_WIDTH_DOTS else LABEL_WIDTH_DOTS
+        val height = if (label.usesCompactLabel) COMPACT_LABEL_HEIGHT_DOTS else LABEL_HEIGHT_DOTS
+        val margin = if (label.usesCompactLabel) 12 else LABEL_LEFT_MARGIN_DOTS
+        val payload = requiredPayload(label.epc)
+        val footer = wrapLabelText(payload, (width - 2 * margin - 1) / 8)
+        val footerY = height - 12 - footer.size * 16
+        val room = footerY - label.progressCodeY
+        // Keep a four-module quiet zone on all sides of the centered QR.
+        val modules = qrModuleCount(payload)
+        val cell = minOf(7, minOf(room, width - 2 * margin) / (modules + 8))
+        require(cell >= 4) { "Sample QR does not fit the label" }
+        val size = modules * cell
+        printProgressText(printer, label.progressLines, margin, width)
+        sdkQr(printer, (width - size) / 2, label.progressCodeY + (room - size) / 2, payload, cell)
+        footer.forEachIndexed { index, line ->
+            sdkText(printer, (width - line.length * 8) / 2, footerY + index * 16, TSPLConst.FNT_8_12, line)
+        }
+    }
+
     private fun printRawMaterialPaddonLabel(
         printer: TSPLPrinter,
         label: BluetoothLabelRequest,
@@ -780,14 +802,24 @@ class BluetoothPrinterChannel(
         printProgressQr(printer, label, codeY = label.progressCodeY, epcGap = 8)
     }
 
-    private fun printProgressText(printer: TSPLPrinter, lines: List<BluetoothProgressLine>) {
-        lines.forEach { line ->
+    private fun printProgressText(
+        printer: TSPLPrinter,
+        lines: List<BluetoothProgressLine>,
+        margin: Int = COMPACT_LABEL_TEXT_X_DOTS,
+        headingWidth: Int = 0,
+    ) {
+        lines.forEachIndexed { index, line ->
             val font = when (line.font) {
                 "large" -> TSPLConst.FNT_16_24
                 "medium" -> TSPLConst.FNT_12_20
                 else -> TSPLConst.FNT_8_12
             }
-            sdkProgressLine(printer, line.y, line.text, font, line.charWidth)
+            if (index == 0 && headingWidth > 0) {
+                val x = (headingWidth - line.text.length * line.charWidth) / 2
+                sdkBoldText(printer, x, line.y, line.text, font)
+            } else {
+                sdkProgressLine(printer, line.y, line.text, font, line.charWidth, margin)
+            }
         }
     }
 
@@ -884,17 +916,18 @@ class BluetoothPrinterChannel(
         line: String,
         font: String,
         charWidth: Int,
+        x: Int = COMPACT_LABEL_TEXT_X_DOTS,
     ) {
         val separator = line.indexOf(':')
         if (separator < 0) {
-            sdkBoldText(printer, COMPACT_LABEL_TEXT_X_DOTS, y, line, font)
+            sdkBoldText(printer, x, y, line, font)
             return
         }
         val labelPart = line.take(separator + 1)
         val valuePart = line.drop(separator + 1).trimStart()
         sdkText(
             printer,
-            COMPACT_LABEL_TEXT_X_DOTS,
+            x,
             y,
             font,
             labelPart,
@@ -902,7 +935,7 @@ class BluetoothPrinterChannel(
         if (valuePart.isNotEmpty()) {
             sdkBoldText(
                 printer,
-                COMPACT_LABEL_TEXT_X_DOTS +
+                x +
                     (labelPart.length + 1) * charWidth,
                 y,
                 valuePart,
@@ -1449,7 +1482,7 @@ private data class BluetoothLabelRequest(
 
     val usesCompactLabel: Boolean
         get() = isProgress || isMaterialProduct || isQolipProductCode ||
-            isQolipCell || isWasteBin || isRawMaterialPaddon
+            isQolipCell || isWasteBin || isRawMaterialPaddon || labelKind == "sample_compact"
 
     val isRawMaterialPaddon: Boolean
         get() = labelKind == "paddon_code" && epc.startsWith("raw-material-paddon:", ignoreCase = true)
@@ -1515,6 +1548,10 @@ private data class BluetoothLabelRequest(
             ) {
                 return null
             }
+            if (labelKind in listOf("sample", "sample_compact") &&
+                (materialDataMatrix || lines.isEmpty() || lines.size != lineMaps.size ||
+                    codeY !in 34..240)
+            ) return null
             if (labelKind in listOf("progress", "opening_wip") &&
                 (!materialDataMatrix || lines.isEmpty() || lines.size != lineMaps.size ||
                     codeY !in 236..252 || codeX !in 8..204)

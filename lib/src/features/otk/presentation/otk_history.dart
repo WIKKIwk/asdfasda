@@ -5,6 +5,7 @@ import '../../../app/app_routes.dart';
 import '../../../core/api/mobile_api.dart';
 import '../../../core/formatters/date_time_formatters.dart';
 import '../../../core/localization/app_localizations.dart';
+import '../../../core/native_bluetooth_printer.dart' show SamplePaper;
 import '../../../core/native_usb_printer.dart';
 import '../../../core/session/session_read_scope.dart';
 import '../../../core/widgets/feedback/rps_qr_reprint_sheet.dart';
@@ -37,12 +38,8 @@ String otkError(Object error) => error is MobileApiException
     ? error.message
     : 'Ma’lumotni olib bo‘lmadi. Qayta urinib ko‘ring.';
 
-// Use the existing multiline 56 × 60 mm Bluetooth layout. The QR always
-// identifies the sample, never the WIP, pallet or order.
-UsbRpsPrintRequest otkLabel(
-    OtkSample sample, String printer, String printMode) {
-  String short(String text) =>
-      String.fromCharCodes(text.replaceAll(RegExp(r'\s+'), ' ').runes.take(38));
+UsbRpsPrintRequest otkLabel(OtkSample sample, String printer, String printMode,
+    [SamplePaper paper = SamplePaper.standard]) {
   return UsbRpsPrintRequest(
       epc: sample.qr,
       itemCode: sample.qr,
@@ -52,17 +49,17 @@ UsbRpsPrintRequest otkLabel(
       printMode: printMode,
       grossQty: 1,
       unit: 'dona',
-      labelKind: 'paddon_code',
+      labelKind: paper.kind,
       paddonLabelLines: [
-        'ACCORD OTK  #${sample.id}',
-        'Buyurtma: ${short(sample.number)}',
-        short(sample.title),
-        'Bosqich: ${short(sample.stage)}',
-        if (sample.apparatus != sample.stage)
-          'Uskuna: ${short(sample.apparatus)}',
-        if (sample.worker.isNotEmpty) 'Ishchi: ${short(sample.worker)}',
-        'OTK: ${short(sample.actor)}',
-        formatUnixSecondsLocalDateTime(sample.createdAt),
+        'ACCORD OTK ANDOZA #${sample.id}',
+        'Buyurtma: ${sample.number}',
+        'Mahsulot: ${sample.title}',
+        'Bosqich: ${sample.stage}',
+        if (sample.apparatus != sample.stage) 'Uskuna: ${sample.apparatus}',
+        if (sample.worker.isNotEmpty) 'Ishchi: ${sample.worker}',
+        'OTK: ${sample.actor}',
+        if (sample.createdAt > 0)
+          'Sana: ${formatUnixSecondsLocalDateTime(sample.createdAt)}',
       ]);
 }
 
@@ -75,7 +72,7 @@ Future<void> showOtkSample(BuildContext context, OtkSample sample,
     title: sample.title,
     fresh: fresh,
     canPrint: () => canPrint,
-    label: (printer, mode) => otkLabel(sample, printer, mode),
+    label: (printer, mode, paper) => otkLabel(sample, printer, mode, paper),
     details: [
       RpsQrDetail('Buyurtma', sample.number),
       RpsQrDetail('Bosqich', sample.stage),

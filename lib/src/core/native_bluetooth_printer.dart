@@ -5,6 +5,8 @@ import 'native_usb_printer.dart';
 import 'printing/material_data_matrix.dart';
 import 'printing/progress_bluetooth_layout.dart';
 
+part 'printing/sample_bluetooth_layout.dart';
+
 class NativeBluetoothPrinter {
   const NativeBluetoothPrinter._();
 
@@ -79,12 +81,17 @@ Map<String, Object> _bluetoothLabelPayload(
     payload['completed_at_label'] =
         formatUnixSecondsLocalDateTime(request.completedAtUnix);
   }
-  if (request.isPaddonCodeLabel && request.paddonLabelLines.isNotEmpty) {
+  final paper =
+      SamplePaper.values.where((p) => p.kind == request.labelKind).firstOrNull;
+  if ((request.isPaddonCodeLabel || paper != null) &&
+      request.paddonLabelLines.isNotEmpty) {
     final lines = request.paddonLabelLines
         .map((line) => bluetoothPrinterText(line.replaceAll('—', '-')))
         .toList();
     payload['paddon_label_lines'] = lines;
-    if (rawMaterialPaddon) {
+    if (paper != null) {
+      _layoutSample(payload, paper, lines);
+    } else if (rawMaterialPaddon) {
       payload['progress_lines'] = _materialPaddonPrintLines(lines);
       payload['progress_code_y'] = 198;
     }

@@ -494,6 +494,8 @@ final class XPrinterBluetoothChannel: NSObject, XBLEManagerDelegate, FlutterStre
     switch label.labelKind {
     case "qolip_cell", "qr_center":
       command = appendQolipCell(command, label: label)
+    case "sample", "sample_compact":
+      command = try appendSampleLabel(command, label: label)
     case "paddon_code":
       command = label.isRawMaterialPaddon
         ? appendRawMaterialPaddonLabel(command, label: label)
@@ -863,6 +865,37 @@ final class XPrinterBluetoothChannel: NSObject, XBLEManagerDelegate, FlutterStre
     return appendProgressQr(result, label: label)
   }
 
+  private func appendSampleLabel(
+    _ command: XTSPLCommand?, label: BluetoothLabelRequest
+  ) throws -> XTSPLCommand? {
+    let width = label.usesCompactLabel ? Self.compactLabelWidthDots : Self.labelWidthDots
+    let height = label.usesCompactLabel ? Self.compactLabelHeightDots : Self.labelHeightDots
+    let margin = label.usesCompactLabel ? 12 : Self.labelLeftMarginDots
+    let payload = requiredPayload(label.epc)
+    let footer = wrapLabelText(payload, width: (width - 2 * margin - 1) / 8)
+    let footerY = height - 12 - footer.count * 16
+    let room = footerY - label.progressCodeY
+    // Keep a four-module quiet zone on all sides of the centered QR.
+    let modules = qrModuleCount(payload)
+    let cell = min(7, min(room, width - 2 * margin) / (modules + 8))
+    guard cell >= 4 else { throw PrintError.labelTextDoesNotFit }
+    let size = modules * cell
+    var result = appendProgressText(
+      command, lines: label.progressLines, margin: margin, headingWidth: width
+    )
+    result = qr(
+      result, x: (width - size) / 2, y: label.progressCodeY + (room - size) / 2,
+      value: payload, cellWidth: cell
+    )
+    for (index, line) in footer.enumerated() {
+      result = text(
+        result, x: (width - line.count * 8) / 2, y: footerY + index * 16,
+        font: kFNT_8_12, value: line
+      )
+    }
+    return result
+  }
+
   private func appendRawMaterialPaddonLabel(
     _ command: XTSPLCommand?,
     label: BluetoothLabelRequest
@@ -892,14 +925,21 @@ final class XPrinterBluetoothChannel: NSObject, XBLEManagerDelegate, FlutterStre
 
   private func appendProgressText(
     _ command: XTSPLCommand?,
-    lines: [BluetoothProgressLine]
+    lines: [BluetoothProgressLine],
+    margin: Int = XPrinterBluetoothChannel.compactLabelTextXDots,
+    headingWidth: Int = 0
   ) -> XTSPLCommand? {
     var result = command
-    for line in lines {
+    for (index, line) in lines.enumerated() {
       let font = line.font == "large" ? kFNT_16_24 : (line.font == "medium" ? kFNT_12_20 : kFNT_8_12)
-      result = appendProgressStyledLine(
-        result, line: line.text, y: line.y, font: font, charWidth: line.charWidth
-      )
+      if index == 0 && headingWidth > 0 {
+        let x = (headingWidth - line.text.count * line.charWidth) / 2
+        result = appendBoldText(result, x: x, y: line.y, value: line.text, font: font)
+      } else {
+        result = appendProgressStyledLine(
+          result, line: line.text, y: line.y, font: font, charWidth: line.charWidth, x: margin
+        )
+      }
     }
     return result
   }
@@ -1015,12 +1055,13 @@ final class XPrinterBluetoothChannel: NSObject, XBLEManagerDelegate, FlutterStre
     line: String,
     y: Int,
     font: String,
-    charWidth: Int
+    charWidth: Int,
+    x: Int = XPrinterBluetoothChannel.compactLabelTextXDots
   ) -> XTSPLCommand? {
     guard let separator = line.firstIndex(of: ":") else {
       return appendBoldText(
         command,
-        x: Self.compactLabelTextXDots,
+        x: x,
         y: y,
         value: line,
         font: font
@@ -1032,7 +1073,7 @@ final class XPrinterBluetoothChannel: NSObject, XBLEManagerDelegate, FlutterStre
       .trimmingCharacters(in: .whitespacesAndNewlines)
     var result = text(
       command,
-      x: Self.compactLabelTextXDots,
+      x: x,
       y: y,
       font: font,
       value: labelPart
@@ -1040,7 +1081,7 @@ final class XPrinterBluetoothChannel: NSObject, XBLEManagerDelegate, FlutterStre
     if !valuePart.isEmpty {
       result = appendBoldText(
         result,
-        x: Self.compactLabelTextXDots +
+        x: x +
           (labelPart.count + 1) * charWidth,
         y: y,
         value: valuePart,
@@ -1682,6 +1723,11 @@ private struct BluetoothLabelRequest {
     }
     progressCodeY = (arguments["progress_code_y"] as? NSNumber)?.intValue ?? 0
     progressCodeX = (arguments["progress_code_x"] as? NSNumber)?.intValue ?? 0
+    if ["sample", "sample_compact"].contains(labelKind) &&
+      (materialDataMatrix || progressLines.isEmpty || progressLines.count != lineMaps.count ||
+        !(34...240).contains(progressCodeY)) {
+      return nil
+    }
     if ["progress", "opening_wip"].contains(labelKind) &&
       (!materialDataMatrix || progressLines.isEmpty || progressLines.count != lineMaps.count ||
         !(236...252).contains(progressCodeY) || !(8...204).contains(progressCodeX)) {
@@ -1695,7 +1741,7 @@ private struct BluetoothLabelRequest {
   }
 
   var usesCompactLabel: Bool {
-    isProgress || isWasteBin || isRawMaterialPaddon ||
+    isProgress || isWasteBin || isRawMaterialPaddon || labelKind == "sample_compact" ||
       ["material_product", "qolip_code", "qolip_cell", "qr_center"].contains(labelKind)
   }
 

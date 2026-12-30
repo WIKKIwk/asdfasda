@@ -1,9 +1,8 @@
 part of 'qolip_samples_screen.dart';
 
 UsbRpsPrintRequest qolipSampleLabel(
-    QolipSample row, String printer, String mode) {
-  String short(String text) =>
-      String.fromCharCodes(text.replaceAll(RegExp(r'\s+'), ' ').runes.take(38));
+    QolipSample row, String printer, String mode,
+    [SamplePaper paper = SamplePaper.standard]) {
   return UsbRpsPrintRequest(
       epc: row.qr,
       itemCode: row.qr,
@@ -13,15 +12,15 @@ UsbRpsPrintRequest qolipSampleLabel(
       printMode: mode,
       grossQty: 1,
       unit: 'dona',
-      labelKind: 'paddon_code',
+      labelKind: paper.kind,
       paddonLabelLines: [
-        'ACCORD QOLIP ANDOZA  #${row.id}',
-        short(row.name),
-        'Kod: ${short(row.code)}',
-        if (row.customer.isNotEmpty) 'Mijoz: ${short(row.customer)}',
-        'Qolipchi: ${short(row.actor)}',
-        formatUnixSecondsLocalDateTime(row.createdAt),
-        row.qr,
+        'ACCORD QOLIP ANDOZA #${row.id}',
+        'Mahsulot: ${row.name}',
+        'Kod: ${row.code}',
+        if (row.customer.isNotEmpty) 'Mijoz: ${row.customer}',
+        'Qolipchi: ${row.actor}',
+        if (row.createdAt > 0)
+          'Sana: ${formatUnixSecondsLocalDateTime(row.createdAt)}',
       ]);
 }
 
@@ -33,7 +32,8 @@ Future<void> _showSample(BuildContext context, QolipSample row,
         title: row.name,
         canPrint: _allowed,
         fresh: fresh,
-        label: (printer, mode) => qolipSampleLabel(row, printer, mode),
+        label: (printer, mode, paper) =>
+            qolipSampleLabel(row, printer, mode, paper),
         details: [
           RpsQrDetail('Mahsulot kodi', row.code),
           if (row.customer.isNotEmpty) RpsQrDetail('Mijoz', row.customer),

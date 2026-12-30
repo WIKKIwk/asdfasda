@@ -3,6 +3,8 @@ import 'package:accord_mobile_v2/src/app/access/route_access.dart';
 import 'package:accord_mobile_v2/src/app/app_routes.dart';
 import 'package:accord_mobile_v2/src/core/api/mobile_api.dart';
 import 'package:accord_mobile_v2/src/core/localization/app_localizations.dart';
+import 'package:accord_mobile_v2/src/core/native_bluetooth_printer.dart'
+    show SamplePaper;
 import 'package:accord_mobile_v2/src/core/navigation/app_root_navigation.dart';
 import 'package:accord_mobile_v2/src/core/session/session.dart';
 import 'package:accord_mobile_v2/src/core/test_mode/test_mode_controller.dart';
@@ -172,11 +174,20 @@ void main() {
       await tester.pumpAndSettle();
       expect(writes, 1);
       expect(find.text('Andoza №14'), findsOneWidget);
+      final sizes = find.byType(SegmentedButton<SamplePaper>);
+      SamplePaper selected() =>
+          tester.widget<SegmentedButton<SamplePaper>>(sizes).selected.single;
+      expect(selected(), SamplePaper.standard);
+      await tester.ensureVisible(find.text('70 × 50 mm'));
+      await tester.tap(find.text('70 × 50 mm'));
+      await tester.pumpAndSettle();
+      expect(selected(), SamplePaper.compact);
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('QA-14')));
       await tester.pumpAndSettle();
       expect(find.text('Qayta chop etish'), findsOneWidget);
+      expect(selected(), SamplePaper.compact);
       expect(writes, 1);
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
