@@ -129,6 +129,7 @@ class AppRoutes {
   static const String gscaleMode = '/gscale-mode';
   static const String qolipHome = '/qolip';
   static const String qolipBlocks = '/qolip-blocks';
+  static const String qolipSamples = '/qolip-samples';
   static const String qolipProducts = '/qolip-products';
   static const String qolipSets = '/qolip-sets';
   static const String qolipReworks = '/qolip-reworks';

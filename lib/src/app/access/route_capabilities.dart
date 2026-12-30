@@ -65,6 +65,7 @@ const Map<String, Set<String>> routeCapabilities = {
   AppRoutes.inventoryMovements: {'inventory.movement.manage'},
   AppRoutes.qolipHome: {'qolip.manage'},
   AppRoutes.qolipBlocks: {'qolip.manage'},
+  AppRoutes.qolipSamples: {'qolip.manage'},
   AppRoutes.qolipProducts: {'qolip.manage'},
   AppRoutes.qolipSets: {'qolip.manage'},
   AppRoutes.qolipReworks: {'qolip.manage'},

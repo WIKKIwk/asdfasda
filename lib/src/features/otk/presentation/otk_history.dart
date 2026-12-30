@@ -6,7 +6,6 @@ import '../../../core/api/mobile_api.dart';
 import '../../../core/formatters/date_time_formatters.dart';
 import '../../../core/localization/app_localizations.dart';
 import '../../../core/native_usb_printer.dart';
-import '../../../core/print_service.dart';
 import '../../../core/session/session_read_scope.dart';
 import '../../../core/widgets/feedback/rps_qr_reprint_sheet.dart';
 import '../../../core/widgets/lists/expandable_section_header.dart';
@@ -15,7 +14,7 @@ import '../../../core/widgets/lists/m3_segmented_list.dart';
 import '../../../core/widgets/shell/app_shell.dart';
 import '../../production/logic/canonical_apparatus_groups.dart';
 import '../../production/models/production_map_models.dart';
-import '../../shared/presentation/widgets/worker_wip_details_sheet.dart';
+import '../../shared/presentation/widgets/sample_qr.dart';
 import '../logic/otk_sample_stages.dart';
 import 'otk_navigation.dart';
 
@@ -69,45 +68,24 @@ UsbRpsPrintRequest otkLabel(
 
 Future<void> showOtkSample(BuildContext context, OtkSample sample,
     {required bool canPrint, bool fresh = false}) {
-  final scope = currentSessionReadScope();
-  return showWorkerOutputQr(
-      context: context,
-      payload: sample.qr,
-      canReprint: () => canPrint && currentSessionReadScope() == scope,
-      bluetoothOnly: true,
-      printLabel: (option) async {
-        final bt = option.bluetoothPrinter;
-        if (bt == null || scope != currentSessionReadScope()) {
-          throw const RpsQrReprintCancelled();
-        }
-        final result = await PrintService.printRps(
-            otkLabel(sample, bt.printer, bt.printMode),
-            transport: option.transport,
-            bluetoothPrinter: bt,
-            bluetoothQrCode: true);
-        if (!result.ok) throw StateError('Chop etilmadi');
-        return null;
-      },
-      builder: (reprint) => RpsQrReprintSheet(
-          title: 'Andoza №${sample.id}',
-          payload: sample.qr,
-          printLabel: fresh ? 'Chop etish' : 'Qayta chop etish',
-          itemName: sample.title,
-          successMessage: 'Andoza yorlig‘i printerga yuborildi',
-          details: [
-            RpsQrDetail('Buyurtma', sample.number),
-            RpsQrDetail('Bosqich', sample.stage),
-            RpsQrDetail('Uskuna', sample.apparatus),
-            if (sample.worker.isNotEmpty) RpsQrDetail('Ishchi', sample.worker),
-            if (sample.rollQr.isNotEmpty)
-              RpsQrDetail('Rulon QR', sample.rollQr),
-            RpsQrDetail('OTK', sample.actor),
-            RpsQrDetail('Olingan vaqt',
-                formatUnixSecondsLocalDateTime(sample.createdAt)),
-          ],
-          onReprint: reprint,
-          errorMessage: (_) =>
-              'Chop etilmadi. Printerni tekshirib qayta urining.'));
+  return showSampleQr(
+    context,
+    id: sample.id,
+    qr: sample.qr,
+    title: sample.title,
+    fresh: fresh,
+    canPrint: () => canPrint,
+    label: (printer, mode) => otkLabel(sample, printer, mode),
+    details: [
+      RpsQrDetail('Buyurtma', sample.number),
+      RpsQrDetail('Bosqich', sample.stage),
+      RpsQrDetail('Uskuna', sample.apparatus),
+      if (sample.worker.isNotEmpty) RpsQrDetail('Ishchi', sample.worker),
+      if (sample.rollQr.isNotEmpty) RpsQrDetail('Rulon QR', sample.rollQr),
+      RpsQrDetail('OTK', sample.actor),
+      RpsQrDetail('Olingan vaqt', formatUnixSecondsLocalDateTime(sample.createdAt)),
+    ],
+  );
 }
 
 class OtkHistory extends StatefulWidget {

@@ -112,6 +112,14 @@ class QolipNavigationDrawer extends StatelessWidget {
           label: l10n.qolipStorageText('archive'),
           routeName: AppRoutes.qolipArchive,
         ),
+        if (AppSession.instance.profile?.role == UserRole.qolipchi &&
+            AppSession.instance.profile!.hasCapability('qolip.manage'))
+          const RoleNavigationDrawerDestination(
+            icon: Icons.collections_bookmark_outlined,
+            selectedIcon: Icons.collections_bookmark_rounded,
+            label: 'Andozalar',
+            routeName: AppRoutes.qolipSamples,
+          ),
       ],
     );
   }

@@ -129,7 +129,8 @@ abstract final class RouteAccess {
         !salesManagerRoutes.contains(routeName)) {
       return false;
     }
-    if (routeName == AppRoutes.qolipProductTransfer &&
+    if ((routeName == AppRoutes.qolipProductTransfer ||
+            routeName == AppRoutes.qolipSamples) &&
         profile.role != UserRole.qolipchi) {
       return false;
     }

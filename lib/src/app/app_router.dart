@@ -88,6 +88,7 @@ import '../features/qolip/presentation/qolip_blocks_screen.dart';
 import '../features/qolip/presentation/qolip_checkouts_screen.dart';
 import '../features/qolip/presentation/qolip_location_transfer_screen.dart';
 import '../features/qolip/presentation/qolip_product_transfer_screen.dart';
+import '../features/qolip/presentation/qolip_samples_screen.dart';
 import '../features/qolip/presentation/qolip_products_screen.dart';
 import '../features/qolip/presentation/qolip_sets_screen.dart';
 import '../features/qolip/presentation/qolip_reworks_screen.dart';

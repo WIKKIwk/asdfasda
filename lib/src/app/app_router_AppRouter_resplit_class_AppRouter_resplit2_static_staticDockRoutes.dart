@@ -71,6 +71,7 @@ const _appRouterStaticDockRoutes =
   AppRoutes.qolipHome,
   AppRoutes.qolipBlocks,
   AppRoutes.qolipProducts,
+  AppRoutes.qolipSamples,
   AppRoutes.qolipSets,
   AppRoutes.qolipReworks,
   AppRoutes.qolipPaddons,

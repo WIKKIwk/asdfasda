@@ -624,6 +624,8 @@ Route<dynamic> _appRouterOnGenerateRoute(
       return AppRouter._buildRoute(settings, const QolipHomeScreen());
     case AppRoutes.qolipBlocks:
       return AppRouter._buildRoute(settings, const QolipBlocksScreen());
+    case AppRoutes.qolipSamples:
+      return AppRouter._buildRoute(settings, const QolipSamplesScreen());
     case AppRoutes.qolipProducts:
       return AppRouter._buildRoute(settings, const QolipProductsScreen());
     case AppRoutes.qolipSets:

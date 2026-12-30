@@ -42,6 +42,7 @@ part 'qolip_products_screen__QolipProductsScreenState_methods_02.dart';
 part 'qolip_products_screen_widgets_part_01.dart';
 part 'qolip_products_management.dart';
 part 'qolip_products_catalog.dart';
+part 'qolip_product_list.dart';
 part 'qolip_products_reworks.dart';
 part 'qolip_products_information.dart';
 
@@ -193,92 +194,76 @@ class _QolipProductsScreenState extends State<QolipProductsScreen> {
                     : 'products.search_empty')),
               );
             }
-            return RefreshIndicator(
+            return QolipProductList(
+              listKey: const ValueKey('qolip-catalog-list'),
+              controller: _scroll,
+              length: containers.length,
+              hasMore: _nextCursor != null,
+              pageError: _pageError,
+              loadMore: _loadMore,
               onRefresh: () async => _reload(),
-              child: ListView.separated(
-                key: const ValueKey('qolip-catalog-list'),
-                controller: _scroll,
-                physics: const AlwaysScrollableScrollPhysics(),
-                padding: EdgeInsets.fromLTRB(
-                  4,
-                  8,
-                  4,
-                  MediaQuery.viewPaddingOf(context).bottom + 112,
-                ),
-                itemCount: containers.length + (_nextCursor == null ? 0 : 1),
-                separatorBuilder: (_, __) => const SizedBox(
-                  height: M3SegmentedListGeometry.gap,
-                ),
-                itemBuilder: (context, index) {
-                  if (index == containers.length) {
-                    return _pageError != null
-                        ? AppRetryState(onRetry: _loadMore)
-                        : const Padding(
-                            padding: EdgeInsets.all(20),
-                            child: Center(child: AppLoadingIndicator()));
-                  }
-                  final container = containers[index];
-                  final orderImageOrderId = container.orderImageOrderId;
-                  return QolipProductContainerCard(
-                    key: ValueKey('qolip-catalog-${container.key}'),
-                    loading: _detailRequests.containsKey(container.key),
-                    errorMessage: _detailErrors[container.key] == null
-                        ? null
-                        : qolipErrorMessage(_detailErrors[container.key]!,
-                            l10n: l10n),
-                    onRetry: () async {
-                      await _ensureDetails(container);
-                    },
-                    slot: M3SegmentedListGeometry.standaloneListSlotForIndex(
-                      index,
-                      containers.length,
-                    ),
-                    container: container,
-                    imageUrl: container.coverImageUrl.isNotEmpty
-                        ? container.coverImageUrl
-                        : orderImageOrderId.isNotEmpty
-                        ? MobileApi.instance.adminProductionMapOrderImageUrl(
-                            orderImageOrderId,
-                          )
-                        : '',
-                    imageProviderCache: _coverImageProviders,
-                    expanded: _expandedContainerKey == container.key,
-                    containerSelectionMode:
-                        _selectionMode == _QolipSelectionMode.containers,
-                    qolipSelectionMode:
-                        _selectionMode == _QolipSelectionMode.qolips,
-                    selectedContainer: _selectedContainerKeys.contains(
-                      container.key,
-                    ),
-                    selectedQolipCodes: _selectedQolipCodes,
-                    reworkCodes: _reworkCodes,
-                    sharing: _sharingContainerKey == container.key,
-                    onShare: _sharingContainerKey == null
-                        ? (originContext) =>
-                            _shareProductPdf(container, originContext)
-                        : null,
-                    onToggle: () {
-                      if (_selectionMode == _QolipSelectionMode.containers) {
-                        _toggleContainerSelection(container);
-                      } else {
-                        _toggleContainerExpanded(container);
-                      }
-                    },
-                    onLongPress: directorQolipView ? null : () => _toggleContainerSelection(container),
-                    onViewInformation: !directorQolipView && _selectionMode == null &&
-                            QolipCatalogStore.instance
-                                .productInformationStatus(container.key)?.hasContent == true
-                        ? () => unawaited(_openProductInformation(container))
-                        : null,
-                    onToggleQolip: _toggleQolipSelection,
-                    onPrintCodeQr: _showQolipCodeQr,
-                    onViewReturn: directorQolipView ? null : (product) => _returnFromCatalog(container, product),
-                    onCopyCode: _copyQolipCode,
-                    onEditQolip: _editQolip,
-                    onAdd: () => _addQolip(container.catalogProduct),
-                  );
-                },
-              ),
+              itemBuilder: (context, index) {
+                final container = containers[index];
+                final orderImageOrderId = container.orderImageOrderId;
+                return QolipProductContainerCard(
+                  key: ValueKey('qolip-catalog-${container.key}'),
+                  loading: _detailRequests.containsKey(container.key),
+                  errorMessage: _detailErrors[container.key] == null
+                      ? null
+                      : qolipErrorMessage(_detailErrors[container.key]!,
+                          l10n: l10n),
+                  onRetry: () async {
+                    await _ensureDetails(container);
+                  },
+                  slot: M3SegmentedListGeometry.standaloneListSlotForIndex(
+                    index,
+                    containers.length,
+                  ),
+                  container: container,
+                  imageUrl: container.coverImageUrl.isNotEmpty
+                      ? container.coverImageUrl
+                      : orderImageOrderId.isNotEmpty
+                      ? MobileApi.instance.adminProductionMapOrderImageUrl(
+                          orderImageOrderId,
+                        )
+                      : '',
+                  imageProviderCache: _coverImageProviders,
+                  expanded: _expandedContainerKey == container.key,
+                  containerSelectionMode:
+                      _selectionMode == _QolipSelectionMode.containers,
+                  qolipSelectionMode:
+                      _selectionMode == _QolipSelectionMode.qolips,
+                  selectedContainer: _selectedContainerKeys.contains(
+                    container.key,
+                  ),
+                  selectedQolipCodes: _selectedQolipCodes,
+                  reworkCodes: _reworkCodes,
+                  sharing: _sharingContainerKey == container.key,
+                  onShare: _sharingContainerKey == null
+                      ? (originContext) =>
+                          _shareProductPdf(container, originContext)
+                      : null,
+                  onToggle: () {
+                    if (_selectionMode == _QolipSelectionMode.containers) {
+                      _toggleContainerSelection(container);
+                    } else {
+                      _toggleContainerExpanded(container);
+                    }
+                  },
+                  onLongPress: directorQolipView ? null : () => _toggleContainerSelection(container),
+                  onViewInformation: !directorQolipView && _selectionMode == null &&
+                          QolipCatalogStore.instance
+                              .productInformationStatus(container.key)?.hasContent == true
+                      ? () => unawaited(_openProductInformation(container))
+                      : null,
+                  onToggleQolip: _toggleQolipSelection,
+                  onPrintCodeQr: _showQolipCodeQr,
+                  onViewReturn: directorQolipView ? null : (product) => _returnFromCatalog(container, product),
+                  onCopyCode: _copyQolipCode,
+                  onEditQolip: _editQolip,
+                  onAdd: () => _addQolip(container.catalogProduct),
+                );
+              },
             );
           },
         ),

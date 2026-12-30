@@ -185,6 +185,8 @@ class QolipProductContainerCard extends StatelessWidget {
     this.emptyContent,
     this.onViewInformation,
     this.onViewReturn,
+    this.subtitle,
+    this.trailing,
     this.showMoldCount = true,
     this.showExpandIcon = true,
   });
@@ -217,6 +219,8 @@ class QolipProductContainerCard extends StatelessWidget {
   final Widget? emptyContent;
   final VoidCallback? onViewInformation;
   final ValueChanged<QolipProduct>? onViewReturn;
+  final Widget? subtitle;
+  final Widget? trailing;
   final bool showMoldCount;
   final bool showExpandIcon;
 
@@ -321,6 +325,7 @@ class QolipProductContainerCard extends StatelessWidget {
                                   theme: Theme.of(context),
                                   scheme: scheme,
                                 ),
+                                if (subtitle != null) subtitle!,
                                 if (hasDetails && showMoldCount) ...[
                                   const SizedBox(height: 4),
                                   Text(
@@ -403,6 +408,7 @@ class QolipProductContainerCard extends StatelessWidget {
                                   child: CircularProgressIndicator(
                                       strokeWidth: 2)),
                             ),
+                          if (trailing != null) trailing!,
                           if (showExpandIcon)
                             AnimatedRotation(
                               turns: expanded ? 0.5 : 0,

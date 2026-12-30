@@ -64,57 +64,15 @@ typedef OtkOrders = ({
   bool more
 });
 
-String newOtkRequestId() {
-  final random = waste_math.Random.secure();
-  return base64UrlEncode(List.generate(18, (_) => random.nextInt(256)));
-}
+String newOtkRequestId() => newSampleRequestId();
 
 extension MobileApiOtk on MobileApi {
-  Future<Map<String, dynamic>> _otkRequest(String path,
-      {Map<String, String>? query, Map<String, String>? payload}) async {
-    final scope = currentSessionReadScope();
-    final uri = Uri.parse('${MobileApi.baseUrl}/v1/mobile/otk/$path')
-        .replace(queryParameters: query);
-    void checkScope() {
-      if (scope != currentSessionReadScope() ||
-          AppSession.instance.isTestModeSession) {
-        throw StateError('Akkaunt o‘zgardi');
-      }
-    }
-
-    final response = await _sendAuthorized(() {
-      checkScope();
-      final headers = _headers(requireToken());
-      return payload == null
-          ? _get(uri, headers: headers)
-          : _post(uri,
-              headers: headers..['Content-Type'] = 'application/json',
-              body: jsonEncode(payload),
-              invalidatesSnapshots: false);
-    });
-    checkScope();
-    if (response.statusCode != 200) {
-      throw MobileApiException(
-          code: 'otk_request_failed',
-          statusCode: response.statusCode,
-          message: switch (response.statusCode) {
-            403 => 'Andozalar uchun ruxsat yo‘q',
-            404 => 'QR yoki buyurtma topilmadi',
-            409 => 'Bosqich o‘zgargan. Buyurtmani qayta tanlang.',
-            _ => 'So‘rov bajarilmadi. Qayta urinib ko‘ring.',
-          });
-    }
-    final data = await decodeJsonPayload(response.body);
-    checkScope();
-    return data as Map<String, dynamic>;
-  }
-
   Future<OtkOrders> otkOrders(
       {String query = '',
       String apparatus = '',
       int offset = 0,
       bool withSamples = false}) async {
-    final data = await _otkRequest('orders', query: {
+    final data = await _sampleRequest('otk/orders', query: {
       'q': query,
       'apparatus': apparatus,
       'offset': '$offset',
@@ -142,7 +100,7 @@ extension MobileApiOtk on MobileApi {
 
   Future<({List<OtkSample> samples, bool more})> otkSamples(
       {String orderId = '', String before = '0'}) async {
-    final data = await _otkRequest('samples',
+    final data = await _sampleRequest('otk/samples',
         query: {'order_id': orderId, 'before': before});
     final rows = (data['samples'] as List)
         .cast<Map<String, dynamic>>()
@@ -155,7 +113,7 @@ extension MobileApiOtk on MobileApi {
   }
 
   Future<OtkLookup> otkLookup(String qr) async {
-    final data = await _otkRequest('lookup', query: {'qr': qr});
+    final data = await _sampleRequest('otk/lookup', query: {'qr': qr});
     if (data['sample'] case final Map<String, dynamic> raw) {
       final sample = OtkSample.fromJson(raw);
       if (sample.qr != qr) throw const FormatException('QR mos emas');
@@ -185,7 +143,7 @@ extension MobileApiOtk on MobileApi {
         initialScope != currentSessionReadScope()) {
       throw StateError('Sinov rejimi');
     }
-    final sample = OtkSample.fromJson(await _otkRequest('samples', payload: {
+    final sample = OtkSample.fromJson(await _sampleRequest('otk/samples', payload: {
       'request_id': requestId,
       'order_id': orderId,
       'stage_node_id': stageId,
